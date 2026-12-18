@@ -1786,10 +1786,27 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (supabase && isUuid(roomId)) {
         const { error } = await supabase.from('rooms').delete().eq('id', roomId);
         if (error) {
+          const msg = error.message || '';
+          const isFkError = error.code === '23503' || msg.includes('foreign key constraint');
+          let description = msg;
+          if (isFkError) {
+            const linkedLabel = msg.includes('residents')
+              ? 'data penghuni aktif'
+              : msg.includes('bookings')
+                ? 'riwayat pesanan'
+                : msg.includes('bills')
+                  ? 'tagihan bulanan'
+                  : msg.includes('payments')
+                    ? 'riwayat pembayaran QRIS'
+                    : 'data lain';
+            description = `Kamar ini masih terhubung dengan ${linkedLabel}. Untuk menjaga riwayat transaksi, ubah status kamar menjadi "Perbaikan" alih-alih menghapusnya.`;
+          }
           addToast({
             type: 'error',
-            title: 'Gagal Menghapus Kamar di Supabase',
-            description: error.message,
+            title: isFkError
+              ? 'Kamar Tidak Dapat Dihapus'
+              : 'Gagal Menghapus Kamar di Supabase',
+            description,
           });
           return;
         }
