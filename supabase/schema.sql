@@ -319,6 +319,10 @@ DROP POLICY IF EXISTS "bookings_admin_update" ON public.bookings;
 CREATE POLICY "bookings_admin_update" ON public.bookings
   FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+DROP POLICY IF EXISTS "bookings_admin_delete" ON public.bookings;
+CREATE POLICY "bookings_admin_delete" ON public.bookings
+  FOR DELETE USING (public.is_admin());
+
 -- BILLS: User hanya lihat milik sendiri, Admin kelola semua
 DROP POLICY IF EXISTS "bills_select_own_or_admin" ON public.bills;
 CREATE POLICY "bills_select_own_or_admin" ON public.bills
@@ -337,6 +341,10 @@ CREATE POLICY "payments_select_own_or_admin" ON public.payments
 DROP POLICY IF EXISTS "payments_admin_update" ON public.payments;
 CREATE POLICY "payments_admin_update" ON public.payments
   FOR UPDATE USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "payments_admin_delete" ON public.payments;
+CREATE POLICY "payments_admin_delete" ON public.payments
+  FOR DELETE USING (public.is_admin());
 
 -- RESIDENTS: User hanya lihat kontrak sendiri, Admin kelola semua
 DROP POLICY IF EXISTS "residents_select_own_or_admin" ON public.residents;
@@ -518,6 +526,30 @@ BEGIN
 END;
 $$;
 
+-- Fungsi khusus Admin untuk menghapus kamar permanen beserta seluruh riwayat terkait
+CREATE OR REPLACE FUNCTION public.admin_force_delete_room(p_room_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+SET row_security = off
+AS $$
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Akses ditolak: hanya admin yang dapat menghapus kamar.';
+  END IF;
+
+  DELETE FROM public.payments WHERE room_id = p_room_id;
+  DELETE FROM public.bills WHERE room_id = p_room_id;
+  DELETE FROM public.bookings WHERE room_id = p_room_id;
+  DELETE FROM public.residents WHERE room_id = p_room_id;
+  DELETE FROM public.rooms WHERE id = p_room_id;
+
+  RETURN TRUE;
+END;
+$$;
+
 GRANT EXECUTE ON FUNCTION public.create_booking_and_hold_room(UUID, DATE, INTEGER, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.release_expired_holds() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_qris_payment_confirmation(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_force_delete_room(UUID) TO authenticated;

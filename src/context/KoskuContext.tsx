@@ -145,6 +145,12 @@ export interface AuthActionResult {
   errorMessage?: string;
 }
 
+export interface DeleteRoomResult {
+  ok: boolean;
+  needsForce?: boolean;
+  linkedLabel?: string;
+}
+
 interface KoskuContextValue {
   // Navigation & UI
   mode: 'public' | 'admin';
@@ -214,7 +220,7 @@ interface KoskuContextValue {
   syncRoomsToSupabase: () => Promise<boolean>;
   saveRoom: (room: Omit<Room, 'id'> & { id?: string }) => Promise<void>;
   updateRoomStatus: (roomId: string, status: Room['status']) => Promise<void>;
-  deleteRoom: (roomId: string) => void;
+  deleteRoom: (roomId: string, force?: boolean) => Promise<DeleteRoomResult>;
   approveBooking: (bookingId: string) => void;
   rejectBooking: (bookingId: string) => void;
   createMonthlyBill: (residentId: string, periodLabel: string, dueDate: string) => void;
@@ -1942,41 +1948,92 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const deleteRoom = useCallback(
-    async (roomId: string) => {
+    async (roomId: string, force = false): Promise<DeleteRoomResult> => {
       const supabase = getSupabaseClient();
       if (supabase && isUuid(roomId)) {
-        const { error } = await supabase.from('rooms').delete().eq('id', roomId);
-        if (error) {
-          const msg = error.message || '';
-          const isFkError = error.code === '23503' || msg.includes('foreign key constraint');
-          let description = msg;
-          if (isFkError) {
-            const linkedLabel = msg.includes('residents')
-              ? 'data penghuni aktif'
-              : msg.includes('bookings')
-                ? 'riwayat pesanan'
-                : msg.includes('bills')
-                  ? 'tagihan bulanan'
-                  : msg.includes('payments')
-                    ? 'riwayat pembayaran QRIS'
-                    : 'data lain';
-            description = `Kamar ini masih terhubung dengan ${linkedLabel}. Untuk menjaga riwayat transaksi, ubah status kamar menjadi "Perbaikan" alih-alih menghapusnya.`;
-          }
-          addToast({
-            type: 'error',
-            title: isFkError
-              ? 'Kamar Tidak Dapat Dihapus'
-              : 'Gagal Menghapus Kamar di Supabase',
-            description,
+        if (force) {
+          // Try atomic server-side RPC first (bypasses missing DELETE policies safely via is_admin() check)
+          const { error: rpcErr } = await supabase.rpc('admin_force_delete_room', {
+            p_room_id: roomId,
           });
-          return;
+
+          if (rpcErr) {
+            const rpcMissing =
+              rpcErr.message.includes('admin_force_delete_room') &&
+              (rpcErr.message.includes('Could not find') || rpcErr.message.includes('does not exist'));
+
+            if (!rpcMissing) {
+              addToast({
+                type: 'error',
+                title: 'Gagal Menghapus Permanen',
+                description: rpcErr.message,
+              });
+              return { ok: false };
+            }
+
+            // Fallback: try deleting child records in FK-safe order directly
+            await supabase.from('payments').delete().eq('room_id', roomId);
+            await supabase.from('bills').delete().eq('room_id', roomId);
+            await supabase.from('bookings').delete().eq('room_id', roomId);
+            await supabase.from('residents').delete().eq('room_id', roomId);
+
+            const { error: delErr } = await supabase.from('rooms').delete().eq('id', roomId);
+            if (delErr) {
+              const isFkError =
+                delErr.code === '23503' || (delErr.message || '').includes('foreign key constraint');
+              addToast({
+                type: 'error',
+                title: 'Perlu Izin SQL di Supabase',
+                description: isFkError
+                  ? 'Database masih menahan penghapusan riwayat pesanan/pembayaran. Jalankan SQL fungsi admin_force_delete_room di Supabase SQL Editor satu kali agar tombol Hapus Permanen aktif.'
+                  : delErr.message,
+              });
+              return { ok: false };
+            }
+          }
+        } else {
+          const { error } = await supabase.from('rooms').delete().eq('id', roomId);
+          if (error) {
+            const msg = error.message || '';
+            const isFkError = error.code === '23503' || msg.includes('foreign key constraint');
+            if (isFkError) {
+              const linkedLabel = msg.includes('residents')
+                ? 'data penghuni aktif'
+                : msg.includes('bookings')
+                  ? 'riwayat pesanan'
+                  : msg.includes('bills')
+                    ? 'tagihan bulanan'
+                    : msg.includes('payments')
+                      ? 'riwayat pembayaran QRIS'
+                      : 'riwayat transaksi lain';
+              return { ok: false, needsForce: true, linkedLabel };
+            }
+            addToast({
+              type: 'error',
+              title: 'Gagal Menghapus Kamar di Supabase',
+              description: msg,
+            });
+            return { ok: false };
+          }
         }
       }
+
       setState((prev) => ({
         ...prev,
         rooms: prev.rooms.filter((r) => r.id !== roomId),
+        bookings: force ? prev.bookings.filter((b) => b.roomId !== roomId) : prev.bookings,
+        payments: force ? prev.payments.filter((p) => p.roomId !== roomId) : prev.payments,
+        bills: force ? prev.bills.filter((bl) => bl.roomId !== roomId) : prev.bills,
+        residents: force ? prev.residents.filter((res) => res.roomId !== roomId) : prev.residents,
       }));
-      addToast({ type: 'info', title: 'Kamar Dihapus', description: 'Data kamar telah dihapus dari sistem.' });
+      addToast({
+        type: 'info',
+        title: force ? 'Kamar & Riwayat Terkait Dihapus' : 'Kamar Dihapus',
+        description: force
+          ? 'Kamar beserta seluruh data yang terhubung berhasil dihapus permanen.'
+          : 'Data kamar telah dihapus dari sistem.',
+      });
+      return { ok: true };
     },
     [addToast]
   );

@@ -189,6 +189,10 @@ export const AdminRoomsView: React.FC = () => {
   const [page, setPage] = useState(1);
   const [editingRoom, setEditingRoom] = useState<Partial<Room> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Room | null>(null);
+  const [forceDeleteTarget, setForceDeleteTarget] = useState<{
+    room: Room;
+    linkedLabel: string;
+  } | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   const filtered = useMemo(() => {
@@ -629,11 +633,34 @@ export const AdminRoomsView: React.FC = () => {
         description="Data kamar ini akan langsung hilang dari daftar kamar di website publik."
         confirmLabel="Ya, Hapus Kamar"
         variant="danger"
-        onConfirm={() => {
-          if (deleteTarget) deleteRoom(deleteTarget.id);
+        onConfirm={async () => {
+          const target = deleteTarget;
           setDeleteTarget(null);
+          if (!target) return;
+          const res = await deleteRoom(target.id, false);
+          if (res.needsForce) {
+            setForceDeleteTarget({
+              room: target,
+              linkedLabel: res.linkedLabel || 'riwayat transaksi lain',
+            });
+          }
         }}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(forceDeleteTarget)}
+        title={`Hapus Permanen Kamar ${forceDeleteTarget?.room.roomNumber}?`}
+        description={`Kamar ini masih terhubung dengan ${forceDeleteTarget?.linkedLabel}. Jika Anda melanjutkan, kamar beserta seluruh riwayat pesanan, penghuni, tagihan, dan pembayaran terkait akan dihapus permanen.`}
+        confirmLabel="Hapus Permanen"
+        variant="danger"
+        onConfirm={async () => {
+          const target = forceDeleteTarget;
+          setForceDeleteTarget(null);
+          if (!target) return;
+          await deleteRoom(target.room.id, true);
+        }}
+        onCancel={() => setForceDeleteTarget(null)}
       />
     </div>
   );
