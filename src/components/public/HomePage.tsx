@@ -3,12 +3,14 @@ import {
   ArrowRight,
   Bath,
   BedDouble,
+  Camera,
   Car,
   CheckCircle2,
   ClipboardCheck,
   CreditCard,
   DoorClosed,
   Droplets,
+  Laptop,
   MapPin,
   Navigation,
   QrCode,
@@ -20,6 +22,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
+import type { FacilityItem } from '../../types/kosku';
 import { HERO_IMAGE, TESTIMONIALS } from '../../data/initialData';
 import {
   formatRupiah,
@@ -35,7 +38,7 @@ import {
 } from '../ui/GlassPrimitives';
 
 export const HomePage: React.FC = () => {
-  const { rooms, gallery, settings, navigatePublic, startBookingFlow } = useKosku();
+  const { rooms, facilities, gallery, settings, navigatePublic, startBookingFlow } = useKosku();
 
   const featuredRooms = rooms.slice(0, 6);
   const availableCount = rooms.filter((r) => r.status === 'Tersedia').length;
@@ -63,16 +66,23 @@ export const HomePage: React.FC = () => {
     },
   ];
 
-  const facilityHighlights = [
-    { icon: Wind, label: 'AC Inverter' },
-    { icon: BedDouble, label: 'Kasur Nyaman' },
-    { icon: DoorClosed, label: 'Lemari Luas' },
-    { icon: Bath, label: 'Kamar Mandi Dalam' },
-    { icon: Wifi, label: 'WiFi 150 Mbps' },
-    { icon: Car, label: 'Parkir Beratap' },
-    { icon: Utensils, label: 'Dapur Bersama' },
-    { icon: Droplets, label: 'Laundry Otomatis' },
-  ];
+  const facilityIconMap: Record<
+    FacilityItem['iconKey'],
+    React.ComponentType<{ className?: string }>
+  > = {
+    ac: Wind,
+    bed: BedDouble,
+    wardrobe: DoorClosed,
+    bath: Bath,
+    wifi: Wifi,
+    parking: Car,
+    kitchen: Utensils,
+    laundry: Droplets,
+    shield: ShieldCheck,
+    cctv: Camera,
+    lounge: Sparkles,
+    desk: Laptop,
+  };
 
   const bookingSteps = [
     {
@@ -275,82 +285,86 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 4. FASILITAS */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
-              Fasilitas Lengkap Siap Pakai
-            </h2>
-            <p className="text-sm text-[#B8D0DE] mt-1.5">
-              Seluruh kebutuhan harian penghuni tersedia di dalam kamar maupun area bersama.
-            </p>
+      {facilities.length > 0 && (
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
+                Fasilitas Lengkap Siap Pakai
+              </h2>
+              <p className="text-sm text-[#B8D0DE] mt-1.5">
+                Seluruh kebutuhan harian penghuni tersedia di dalam kamar maupun area bersama.
+              </p>
+            </div>
+            <GlassButton variant="glass" size="sm" onClick={() => navigatePublic('fasilitas')}>
+              <span>Detail Fasilitas</span>
+            </GlassButton>
           </div>
-          <GlassButton variant="glass" size="sm" onClick={() => navigatePublic('fasilitas')}>
-            <span>Detail Fasilitas</span>
-          </GlassButton>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {facilityHighlights.map((fac) => {
-            const Icon = fac.icon;
-            return (
-              <GlassCard
-                key={fac.label}
-                deep
-                interactive
-                className="p-5 flex items-center gap-3.5"
-              >
-                <div className="w-10 h-10 rounded-xl bg-white/12 border border-white/20 flex items-center justify-center text-[#B8D0DE] shrink-0">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-sm font-medium text-[#F0F5F7]">{fac.label}</span>
-              </GlassCard>
-            );
-          })}
-        </div>
-      </section>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {facilities.slice(0, 8).map((fac) => {
+              const Icon = facilityIconMap[fac.iconKey] || Sparkles;
+              return (
+                <GlassCard
+                  key={fac.id}
+                  deep
+                  interactive
+                  className="p-5 flex items-center gap-3.5"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-white/12 border border-white/20 flex items-center justify-center text-[#B8D0DE] shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-sm font-medium text-[#F0F5F7]">{fac.name}</span>
+                </GlassCard>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 5. GALERI FOTO */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
-              Galeri Lingkungan {settings.kosName}
-            </h2>
-            <p className="text-sm text-[#B8D0DE] mt-1.5">
-              Potret asli kamar, ruang kerja bersama, dapur bersih, dan area parkir.
-            </p>
+      {gallery.length > 0 && (
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
+                Galeri Lingkungan {settings.kosName}
+              </h2>
+              <p className="text-sm text-[#B8D0DE] mt-1.5">
+                Potret asli kamar, ruang kerja bersama, dapur bersih, dan area parkir.
+              </p>
+            </div>
+            <GlassButton variant="glass" size="sm" onClick={() => navigatePublic('galeri-lokasi')}>
+              <span>Buka Galeri Lengkap</span>
+            </GlassButton>
           </div>
-          <GlassButton variant="glass" size="sm" onClick={() => navigatePublic('galeri-lokasi')}>
-            <span>Buka Galeri Lengkap</span>
-          </GlassButton>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {gallery.slice(0, 6).map((item) => (
-            <GlassCard
-              key={item.id}
-              deep
-              interactive
-              onClick={() => navigatePublic('galeri-lokasi')}
-              className="p-2 cursor-pointer overflow-hidden"
-            >
-              <div className="relative h-52 rounded-[18px] overflow-hidden">
-                <SafeImage
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/80 via-transparent to-transparent" />
-                <div className="absolute bottom-3 left-3.5 right-3.5">
-                  <p className="text-xs text-[#B8D0DE]">{item.category}</p>
-                  <p className="text-sm font-semibold text-[#F0F5F7]">{item.title}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {gallery.slice(0, 6).map((item) => (
+              <GlassCard
+                key={item.id}
+                deep
+                interactive
+                onClick={() => navigatePublic('galeri-lokasi')}
+                className="p-2 cursor-pointer overflow-hidden"
+              >
+                <div className="relative h-52 rounded-[18px] overflow-hidden">
+                  <SafeImage
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/80 via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-3.5 right-3.5">
+                    <p className="text-xs text-[#B8D0DE]">{item.category}</p>
+                    <p className="text-sm font-semibold text-[#F0F5F7]">{item.title}</p>
+                  </div>
                 </div>
-              </div>
-            </GlassCard>
-          ))}
-        </div>
-      </section>
+              </GlassCard>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 6. CARA PESAN */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">

@@ -56,8 +56,16 @@ const loadInitialState = (): StoredState => {
         payments: parsed.payments ?? INITIAL_PAYMENTS,
         bills: parsed.bills ?? INITIAL_BILLS,
         residents: parsed.residents ?? INITIAL_RESIDENTS,
-        facilities: parsed.facilities?.length ? parsed.facilities : INITIAL_FACILITIES,
-        gallery: parsed.gallery?.length ? parsed.gallery : INITIAL_GALLERY,
+        facilities: Array.isArray(parsed.facilities)
+          ? parsed.facilities
+          : isSupabaseConfigured()
+            ? []
+            : INITIAL_FACILITIES,
+        gallery: Array.isArray(parsed.gallery)
+          ? parsed.gallery
+          : isSupabaseConfigured()
+            ? []
+            : INITIAL_GALLERY,
         settings: parsed.settings
           ? {
               ...INITIAL_SETTINGS,
@@ -107,8 +115,8 @@ const loadInitialState = (): StoredState => {
     payments: INITIAL_PAYMENTS,
     bills: INITIAL_BILLS,
     residents: INITIAL_RESIDENTS,
-    facilities: INITIAL_FACILITIES,
-    gallery: INITIAL_GALLERY,
+    facilities: isSupabaseConfigured() ? [] : INITIAL_FACILITIES,
+    gallery: isSupabaseConfigured() ? [] : INITIAL_GALLERY,
     settings: INITIAL_SETTINGS,
     customers: INITIAL_CUSTOMERS,
     currentUser: null,
@@ -593,11 +601,11 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }));
       }
 
-      const { data: facData } = await supabase
+      const { data: facData, error: facErr } = await supabase
         .from('facilities')
         .select('*')
         .order('sort_order', { ascending: true });
-      if (facData && facData.length > 0) {
+      if (!facErr && Array.isArray(facData)) {
         setState((prev) => ({
           ...prev,
           facilities: facData.map((f) => ({
@@ -610,11 +618,11 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }));
       }
 
-      const { data: galData } = await supabase
+      const { data: galData, error: galErr } = await supabase
         .from('gallery_items')
         .select('*')
         .order('sort_order', { ascending: true });
-      if (galData && galData.length > 0) {
+      if (!galErr && Array.isArray(galData)) {
         setState((prev) => ({
           ...prev,
           gallery: galData.map((g) => ({

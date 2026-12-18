@@ -24,7 +24,7 @@ import {
   resolveAssetUrl,
 } from '../../lib/supabaseClient';
 import type { FacilityItem } from '../../types/kosku';
-import { GlassButton, GlassCard, SafeImage, TelegramButton } from '../ui/GlassPrimitives';
+import { EmptyState, GlassButton, GlassCard, SafeImage, TelegramButton } from '../ui/GlassPrimitives';
 
 const iconMap: Record<FacilityItem['iconKey'], React.ComponentType<{ className?: string }>> = {
   ac: Wind,
@@ -63,41 +63,56 @@ export const FacilitiesPage: React.FC = () => {
         </GlassButton>
       </div>
 
-      <section>
-        <h2 className="text-xl font-semibold text-[#F0F5F7] mb-5">Fasilitas di Dalam Kamar</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {roomFacilities.map((fac) => {
-            const Icon = iconMap[fac.iconKey] || Sparkles;
-            return (
-              <GlassCard key={fac.id} deep interactive className="p-6 flex flex-col gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-[#7394AC]/25 border border-white/25 flex items-center justify-center text-[#B8D0DE]">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-semibold text-[#F0F5F7]">{fac.name}</h3>
-                <p className="text-sm text-[#B8D0DE] leading-relaxed">{fac.description}</p>
-              </GlassCard>
-            );
-          })}
-        </div>
-      </section>
+      {facilities.length === 0 ? (
+        <EmptyState
+          title="Belum Ada Fasilitas Ditambahkan"
+          description={`Daftar fasilitas ${settings.kosName} akan tampil di sini setelah ditambahkan oleh pengelola.`}
+          actionLabel="Lihat Kamar"
+          onAction={() => navigatePublic('kamar')}
+        />
+      ) : (
+        <>
+          {roomFacilities.length > 0 && (
+            <section>
+              <h2 className="text-xl font-semibold text-[#F0F5F7] mb-5">Fasilitas di Dalam Kamar</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {roomFacilities.map((fac) => {
+                  const Icon = iconMap[fac.iconKey] || Sparkles;
+                  return (
+                    <GlassCard key={fac.id} deep interactive className="p-6 flex flex-col gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-[#7394AC]/25 border border-white/25 flex items-center justify-center text-[#B8D0DE]">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base font-semibold text-[#F0F5F7]">{fac.name}</h3>
+                      <p className="text-sm text-[#B8D0DE] leading-relaxed">{fac.description}</p>
+                    </GlassCard>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
-      <section>
-        <h2 className="text-xl font-semibold text-[#F0F5F7] mb-5">Fasilitas Umum & Keamanan</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {commonFacilities.map((fac) => {
-            const Icon = iconMap[fac.iconKey] || Sparkles;
-            return (
-              <GlassCard key={fac.id} deep interactive className="p-6 flex flex-col gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/12 border border-white/25 flex items-center justify-center text-[#B8D0DE]">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-semibold text-[#F0F5F7]">{fac.name}</h3>
-                <p className="text-sm text-[#B8D0DE] leading-relaxed">{fac.description}</p>
-              </GlassCard>
-            );
-          })}
-        </div>
-      </section>
+          {commonFacilities.length > 0 && (
+            <section>
+              <h2 className="text-xl font-semibold text-[#F0F5F7] mb-5">Fasilitas Umum & Keamanan</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {commonFacilities.map((fac) => {
+                  const Icon = iconMap[fac.iconKey] || Sparkles;
+                  return (
+                    <GlassCard key={fac.id} deep interactive className="p-6 flex flex-col gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-white/12 border border-white/25 flex items-center justify-center text-[#B8D0DE]">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base font-semibold text-[#F0F5F7]">{fac.name}</h3>
+                      <p className="text-sm text-[#B8D0DE] leading-relaxed">{fac.description}</p>
+                    </GlassCard>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 };
@@ -108,41 +123,43 @@ export const GalleryAndLocationPage: React.FC = () => {
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-20 space-y-16">
-      <section>
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-semibold text-[#F0F5F7] tracking-tight">
-            Galeri Foto & Lokasi
-          </h1>
-          <p className="text-sm sm:text-base text-[#B8D0DE] mt-2">
-            Dokumentasi ruang kamar, area bersama, dan akses transportasi di sekitar {settings.kosName}.
-          </p>
-        </div>
+      {gallery.length > 0 && (
+        <section>
+          <div className="mb-8">
+            <h1 className="text-3xl sm:text-4xl font-semibold text-[#F0F5F7] tracking-tight">
+              Galeri Foto & Lokasi
+            </h1>
+            <p className="text-sm sm:text-base text-[#B8D0DE] mt-2">
+              Dokumentasi ruang kamar, area bersama, dan akses transportasi di sekitar {settings.kosName}.
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {gallery.map((item) => (
-            <GlassCard
-              key={item.id}
-              deep
-              interactive
-              onClick={() => setLightboxUrl(item.imageUrl)}
-              className="p-2.5 cursor-pointer overflow-hidden"
-            >
-              <div className="relative h-60 rounded-[18px] overflow-hidden">
-                <SafeImage
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/80 via-transparent to-transparent" />
-                <div className="absolute bottom-3.5 left-4 right-4">
-                  <p className="text-xs text-[#B8D0DE]">{item.category}</p>
-                  <p className="text-sm font-semibold text-[#F0F5F7]">{item.title}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {gallery.map((item) => (
+              <GlassCard
+                key={item.id}
+                deep
+                interactive
+                onClick={() => setLightboxUrl(item.imageUrl)}
+                className="p-2.5 cursor-pointer overflow-hidden"
+              >
+                <div className="relative h-60 rounded-[18px] overflow-hidden">
+                  <SafeImage
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/80 via-transparent to-transparent" />
+                  <div className="absolute bottom-3.5 left-4 right-4">
+                    <p className="text-xs text-[#B8D0DE]">{item.category}</p>
+                    <p className="text-sm font-semibold text-[#F0F5F7]">{item.title}</p>
+                  </div>
                 </div>
-              </div>
-            </GlassCard>
-          ))}
-        </div>
-      </section>
+              </GlassCard>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section id="lokasi-section">
         <GlassCard deep className="p-6 sm:p-8">
