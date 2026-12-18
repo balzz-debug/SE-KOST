@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ToastMessage } from '../../types/kosku';
+import { resolveAssetUrl } from '../../lib/supabaseClient';
 
 export const AmbientBackdrop: React.FC = () => (
   <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -204,12 +205,13 @@ export const SafeImage: React.FC<{
   className?: string;
 }> = ({ src, alt, className = '' }) => {
   const [failed, setFailed] = React.useState(false);
+  const resolvedSrc = resolveAssetUrl(src);
 
   React.useEffect(() => {
     setFailed(false);
-  }, [src]);
+  }, [resolvedSrc]);
 
-  if (!src || failed) {
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#354B60] to-[#101820] text-[#B8D0DE] p-4 text-center ${className}`}
@@ -222,7 +224,7 @@ export const SafeImage: React.FC<{
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

@@ -15,7 +15,7 @@ import {
 import { useKosku } from '../../context/KoskuContext';
 import { IMG_LOUNGE, IMG_ROOFTOP } from '../../data/initialData';
 import { SUPABASE_SECURITY_CHECKLIST, SUPABASE_SQL_SNIPPET } from '../../data/supabaseSqlGuide';
-import { formatDateID, formatRupiah } from '../../lib/supabaseClient';
+import { formatDateID, formatRupiah, resolveAssetUrl } from '../../lib/supabaseClient';
 import type { FacilityItem } from '../../types/kosku';
 import {
   EmptyState,
@@ -507,7 +507,7 @@ export const AdminSettingsView: React.FC = () => {
               <div className="mt-3 flex items-center gap-3">
                 <div className="p-2 bg-white rounded-xl inline-block">
                   <img
-                    src={form.qrisImageUrl}
+                    src={resolveAssetUrl(form.qrisImageUrl)}
                     alt="Preview QRIS Merchant"
                     className="w-28 h-28 object-contain"
                   />

@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
-import { formatDateID, formatRupiah } from '../../lib/supabaseClient';
+import { formatDateID, formatRupiah, resolveAssetUrl } from '../../lib/supabaseClient';
 import type { QrisScreenState } from '../../types/kosku';
 import {
   EmptyState,
@@ -301,7 +301,7 @@ export const QrisPaymentModal: React.FC = () => {
   useEffect(() => {
     if (!payment) return;
     if (settings.qrisImageUrl) {
-      setQrDataUrl(settings.qrisImageUrl);
+      setQrDataUrl(resolveAssetUrl(settings.qrisImageUrl));
       return;
     }
     QRCode.toDataURL(payment.qrisPayload, {

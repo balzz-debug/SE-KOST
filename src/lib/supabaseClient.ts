@@ -30,6 +30,25 @@ export const getSupabaseClient = (): SupabaseClient | null => {
   return cachedClient;
 };
 
+export const resolveAssetUrl = (url: string): string => {
+  if (!url) return '';
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    url.startsWith('//')
+  ) {
+    return url;
+  }
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  const cleanPath = url.replace(/^\/+/, '');
+  if (base && url.startsWith(`${base}/`)) {
+    return url;
+  }
+  return `${base}/${cleanPath}`;
+};
+
 export const formatRupiah = (amount: number): string => {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
