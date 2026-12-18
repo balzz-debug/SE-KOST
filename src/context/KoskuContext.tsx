@@ -186,10 +186,10 @@ interface KoskuContextValue {
   approveBooking: (bookingId: string) => void;
   rejectBooking: (bookingId: string) => void;
   createMonthlyBill: (residentId: string, periodLabel: string, dueDate: string) => void;
-  addFacility: (item: Omit<FacilityItem, 'id'>) => void;
-  deleteFacility: (id: string) => void;
-  addGalleryItem: (item: Omit<GalleryItem, 'id'>) => void;
-  deleteGalleryItem: (id: string) => void;
+  addFacility: (item: Omit<FacilityItem, 'id'>) => Promise<void>;
+  deleteFacility: (id: string) => Promise<void>;
+  addGalleryItem: (item: Omit<GalleryItem, 'id'>) => Promise<void>;
+  deleteGalleryItem: (id: string) => Promise<void>;
   updateSettings: (next: KosSettings) => void;
 }
 
@@ -560,6 +560,39 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             qrisExpiryHours: Number(settingsData.qris_expiry_hours || prev.settings.qrisExpiryHours),
             qrisActive: Boolean(settingsData.qris_active ?? prev.settings.qrisActive),
           },
+        }));
+      }
+
+      const { data: facData } = await supabase
+        .from('facilities')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      if (facData && facData.length > 0) {
+        setState((prev) => ({
+          ...prev,
+          facilities: facData.map((f) => ({
+            id: f.id,
+            name: f.name,
+            category: f.category === 'Kamar' ? 'Kamar' : 'Umum',
+            description: f.description || '',
+            iconKey: (f.icon_key || 'shield') as FacilityItem['iconKey'],
+          })),
+        }));
+      }
+
+      const { data: galData } = await supabase
+        .from('gallery_items')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      if (galData && galData.length > 0) {
+        setState((prev) => ({
+          ...prev,
+          gallery: galData.map((g) => ({
+            id: g.id,
+            title: g.title,
+            category: g.category || 'Fasilitas Umum',
+            imageUrl: g.image_url,
+          })),
         }));
       }
 
@@ -2019,34 +2052,111 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const addFacility = useCallback(
-    (item: Omit<FacilityItem, 'id'>) => {
+    async (item: Omit<FacilityItem, 'id'>) => {
+      let id = `fac-${Date.now()}`;
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('facilities')
+          .insert({
+            name: item.name,
+            category: item.category,
+            description: item.description,
+            icon_key: item.iconKey,
+            sort_order: state.facilities.length,
+          })
+          .select('id')
+          .single();
+        if (error) {
+          addToast({
+            type: 'warning',
+            title: 'Gagal Menyimpan Fasilitas ke Supabase',
+            description: error.message,
+          });
+          return;
+        }
+        if (data?.id) id = data.id;
+      }
       setState((prev) => ({
         ...prev,
-        facilities: [...prev.facilities, { ...item, id: `fac-${Date.now()}` }],
+        facilities: [...prev.facilities, { ...item, id }],
       }));
       addToast({ type: 'success', title: 'Fasilitas Ditambahkan' });
     },
-    [addToast]
+    [state.facilities.length, addToast]
   );
 
-  const deleteFacility = useCallback((id: string) => {
-    setState((prev) => ({ ...prev, facilities: prev.facilities.filter((f) => f.id !== id) }));
-  }, []);
-
-  const addGalleryItem = useCallback(
-    (item: Omit<GalleryItem, 'id'>) => {
-      setState((prev) => ({
-        ...prev,
-        gallery: [...prev.gallery, { ...item, id: `gal-${Date.now()}` }],
-      }));
-      addToast({ type: 'success', title: 'Foto Galeri Ditambahkan' });
+  const deleteFacility = useCallback(
+    async (id: string) => {
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(id)) {
+        const { error } = await supabase.from('facilities').delete().eq('id', id);
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Menghapus Fasilitas di Supabase',
+            description: error.message,
+          });
+          return;
+        }
+      }
+      setState((prev) => ({ ...prev, facilities: prev.facilities.filter((f) => f.id !== id) }));
     },
     [addToast]
   );
 
-  const deleteGalleryItem = useCallback((id: string) => {
-    setState((prev) => ({ ...prev, gallery: prev.gallery.filter((g) => g.id !== id) }));
-  }, []);
+  const addGalleryItem = useCallback(
+    async (item: Omit<GalleryItem, 'id'>) => {
+      let id = `gal-${Date.now()}`;
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('gallery_items')
+          .insert({
+            title: item.title,
+            category: item.category,
+            image_url: item.imageUrl,
+            sort_order: state.gallery.length,
+          })
+          .select('id')
+          .single();
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Menyimpan Foto ke Supabase',
+            description: error.message,
+          });
+          return;
+        }
+        if (data?.id) id = data.id;
+      }
+      setState((prev) => ({
+        ...prev,
+        gallery: [...prev.gallery, { ...item, id }],
+      }));
+      addToast({ type: 'success', title: 'Foto Galeri Ditambahkan' });
+    },
+    [state.gallery.length, addToast]
+  );
+
+  const deleteGalleryItem = useCallback(
+    async (id: string) => {
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(id)) {
+        const { error } = await supabase.from('gallery_items').delete().eq('id', id);
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Menghapus Foto di Supabase',
+            description: error.message,
+          });
+          return;
+        }
+      }
+      setState((prev) => ({ ...prev, gallery: prev.gallery.filter((g) => g.id !== id) }));
+    },
+    [addToast]
+  );
 
   const updateSettings = useCallback(
     async (next: KosSettings) => {

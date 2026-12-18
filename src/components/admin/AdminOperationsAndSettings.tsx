@@ -4,6 +4,7 @@ import {
   Copy,
   Database,
   Download,
+  ImagePlus,
   Lock,
   Plus,
   QrCode,
@@ -11,11 +12,17 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
 import { IMG_LOUNGE, IMG_ROOFTOP } from '../../data/initialData';
 import { SUPABASE_SECURITY_CHECKLIST, SUPABASE_SQL_SNIPPET } from '../../data/supabaseSqlGuide';
-import { formatDateID, formatRupiah, resolveAssetUrl } from '../../lib/supabaseClient';
+import {
+  formatDateID,
+  formatRupiah,
+  readImageFileAsDataUrl,
+  resolveAssetUrl,
+} from '../../lib/supabaseClient';
 import type { FacilityItem } from '../../types/kosku';
 import {
   EmptyState,
@@ -85,8 +92,15 @@ export const AdminResidentsView: React.FC = () => {
 };
 
 export const AdminFacilitiesAndGalleryView: React.FC = () => {
-  const { facilities, gallery, addFacility, deleteFacility, addGalleryItem, deleteGalleryItem } =
-    useKosku();
+  const {
+    facilities,
+    gallery,
+    addFacility,
+    deleteFacility,
+    addGalleryItem,
+    deleteGalleryItem,
+    addToast,
+  } = useKosku();
 
   const [facName, setFacName] = useState('');
   const [facCat, setFacCat] = useState<'Kamar' | 'Umum'>('Umum');
@@ -95,11 +109,41 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
   const [galTitle, setGalTitle] = useState('');
   const [galCat, setGalCat] = useState('Fasilitas Umum');
   const [galUrl, setGalUrl] = useState(IMG_LOUNGE);
+  const [galFileName, setGalFileName] = useState('');
+  const [galUploading, setGalUploading] = useState(false);
 
-  const handleAddFac = (e: React.FormEvent) => {
+  const handleUploadGalleryFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setGalUploading(true);
+    try {
+      const dataUrl = await readImageFileAsDataUrl(file);
+      setGalUrl(dataUrl);
+      setGalFileName(file.name);
+      if (!galTitle.trim()) {
+        setGalTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
+      }
+      addToast({
+        type: 'success',
+        title: 'Foto Siap Ditambahkan',
+        description: `${file.name} berhasil dimuat dan dioptimalkan.`,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Gagal Memuat Gambar',
+        description: err instanceof Error ? err.message : 'Format file tidak didukung.',
+      });
+    } finally {
+      setGalUploading(false);
+    }
+  };
+
+  const handleAddFac = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!facName.trim()) return;
-    addFacility({
+    await addFacility({
       name: facName.trim(),
       category: facCat,
       description: facDesc.trim() || 'Tersedia untuk seluruh penghuni.',
@@ -109,11 +153,18 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
     setFacDesc('');
   };
 
-  const handleAddGal = (e: React.FormEvent) => {
+  const handleAddGal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!galTitle.trim()) return;
-    addGalleryItem({ title: galTitle.trim(), category: galCat, imageUrl: galUrl });
-    setGalTitle('');
+    if (!galTitle.trim() || !galUrl) return;
+    setGalUploading(true);
+    try {
+      await addGalleryItem({ title: galTitle.trim(), category: galCat, imageUrl: galUrl });
+      setGalTitle('');
+      setGalFileName('');
+      setGalUrl(IMG_LOUNGE);
+    } finally {
+      setGalUploading(false);
+    }
   };
 
   return (
@@ -192,15 +243,59 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
               className="glass-input px-3.5 py-2 text-sm"
             />
             <select
-              value={galUrl}
-              onChange={(e) => setGalUrl(e.target.value)}
+              value={galFileName ? '__custom__' : galUrl}
+              onChange={(e) => {
+                if (e.target.value !== '__custom__') {
+                  setGalFileName('');
+                  setGalUrl(e.target.value);
+                }
+              }}
               className="glass-input px-3.5 py-2 text-sm"
             >
+              {galFileName && (
+                <option value="__custom__" className="bg-[#101820]">
+                  File Lokal: {galFileName}
+                </option>
+              )}
               <option value={IMG_LOUNGE} className="bg-[#101820]">Coworking & Dapur</option>
               <option value={IMG_ROOFTOP} className="bg-[#101820]">Rooftop & Parkir</option>
             </select>
           </div>
-          <div className="flex gap-3">
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 text-xs font-medium text-[#F0F5F7] cursor-pointer transition-colors">
+              <ImagePlus className="w-4 h-4 text-[#B8D0DE]" />
+              <span>{galUploading ? 'Memproses...' : 'Pilih Foto dari Perangkat'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUploadGalleryFile}
+                className="hidden"
+                disabled={galUploading}
+              />
+            </label>
+            {galFileName && (
+              <div className="flex items-center gap-2 text-xs text-[#6FCF97] min-w-0">
+                <span className="truncate max-w-[180px]">{galFileName}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGalFileName('');
+                    setGalUrl(IMG_LOUNGE);
+                  }}
+                  className="text-[#EB7A7A] hover:opacity-80 cursor-pointer"
+                  aria-label="Hapus file lokal"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-10 rounded-xl overflow-hidden border border-white/20 shrink-0">
+              <SafeImage src={galUrl} alt={galTitle || 'Preview galeri'} className="w-full h-full object-cover" />
+            </div>
             <input
               type="text"
               value={galCat}
@@ -208,7 +303,7 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
               placeholder="Kategori"
               className="flex-1 glass-input px-3.5 py-2 text-sm"
             />
-            <GlassButton type="submit" variant="primary" size="sm">
+            <GlassButton type="submit" variant="primary" size="sm" disabled={galUploading}>
               <Plus className="w-4 h-4" />
               <span>Tambah Foto</span>
             </GlassButton>

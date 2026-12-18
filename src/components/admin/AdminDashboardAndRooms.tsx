@@ -10,11 +10,12 @@ import {
   Search,
   Trash2,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
 import { IMG_DELUXE, IMG_STANDARD, IMG_STUDIO } from '../../data/initialData';
-import { formatDateTimeID, formatRupiah } from '../../lib/supabaseClient';
+import { formatDateTimeID, formatRupiah, readImageFileAsDataUrl } from '../../lib/supabaseClient';
 import type { Room, RoomStatus } from '../../types/kosku';
 import {
   ConfirmModal,
@@ -175,7 +176,8 @@ export const AdminOverviewView: React.FC = () => {
 };
 
 export const AdminRoomsView: React.FC = () => {
-  const { rooms, saveRoom, deleteRoom, hasUnsyncedRooms, syncRoomsToSupabase } = useKosku();
+  const { rooms, saveRoom, deleteRoom, hasUnsyncedRooms, syncRoomsToSupabase, addToast } =
+    useKosku();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [editingRoom, setEditingRoom] = useState<Partial<Room> | null>(null);
@@ -499,23 +501,83 @@ export const AdminRoomsView: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#B8D0DE] mb-1">Pilih Foto Kamar</label>
-                <select
-                  value={editingRoom.photoUrl || IMG_STANDARD}
-                  onChange={(e) =>
-                    setEditingRoom({
-                      ...editingRoom,
-                      photoUrl: e.target.value,
-                      galleryUrls: [e.target.value, IMG_DELUXE, IMG_STUDIO],
-                    })
-                  }
-                  className="w-full glass-input px-3.5 py-2.5 text-sm"
-                >
-                  <option value={IMG_STANDARD} className="bg-[#101820]">Standard Cozy Interior</option>
-                  <option value={IMG_DELUXE} className="bg-[#101820]">Deluxe Corner Interior</option>
-                  <option value={IMG_STUDIO} className="bg-[#101820]">Executive Studio Interior</option>
-                </select>
+              <div className="space-y-2.5">
+                <label className="block text-xs font-medium text-[#B8D0DE]">Foto Kamar</label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="w-24 h-16 rounded-xl overflow-hidden border border-white/20 shrink-0">
+                    <SafeImage
+                      src={editingRoom.photoUrl || IMG_STANDARD}
+                      alt={editingRoom.name || 'Preview foto kamar'}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <select
+                      value={
+                        [IMG_STANDARD, IMG_DELUXE, IMG_STUDIO].includes(editingRoom.photoUrl || '')
+                          ? editingRoom.photoUrl || IMG_STANDARD
+                          : '__custom__'
+                      }
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setEditingRoom({
+                            ...editingRoom,
+                            photoUrl: e.target.value,
+                            galleryUrls: [e.target.value, IMG_DELUXE, IMG_STUDIO],
+                          });
+                        }
+                      }}
+                      className="w-full glass-input px-3.5 py-2 text-sm"
+                    >
+                      {![IMG_STANDARD, IMG_DELUXE, IMG_STUDIO].includes(editingRoom.photoUrl || '') && (
+                        <option value="__custom__" className="bg-[#101820]">
+                          Foto Lokal Terunggah
+                        </option>
+                      )}
+                      <option value={IMG_STANDARD} className="bg-[#101820]">Standard Cozy Interior</option>
+                      <option value={IMG_DELUXE} className="bg-[#101820]">Deluxe Corner Interior</option>
+                      <option value={IMG_STUDIO} className="bg-[#101820]">Executive Studio Interior</option>
+                    </select>
+                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/25 text-xs font-medium text-[#F0F5F7] cursor-pointer transition-colors">
+                      <Upload className="w-3.5 h-3.5 text-[#B8D0DE]" />
+                      <span>Unggah Foto dari Perangkat</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            const dataUrl = await readImageFileAsDataUrl(file);
+                            setEditingRoom((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    photoUrl: dataUrl,
+                                    galleryUrls: [
+                                      dataUrl,
+                                      ...(prev.galleryUrls || []).filter(
+                                        (u) => u && u !== prev.photoUrl && u !== dataUrl
+                                      ),
+                                    ],
+                                  }
+                                : prev
+                            );
+                          } catch (err) {
+                            addToast({
+                              type: 'error',
+                              title: 'Gagal Memuat Foto Kamar',
+                              description:
+                                err instanceof Error ? err.message : 'Format file tidak didukung.',
+                            });
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
 
               <div>
