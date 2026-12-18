@@ -144,6 +144,13 @@ export interface GalleryItem {
   imageUrl: string;
 }
 
+export interface TestimonialItem {
+  id: string;
+  name: string;
+  role: string;
+  quote: string;
+}
+
 export interface KosSettings {
   kosName: string;
   tagline: string;

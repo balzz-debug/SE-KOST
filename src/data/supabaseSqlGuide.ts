@@ -1,7 +1,7 @@
 export const SUPABASE_SQL_SNIPPET = `-- Jalankan di Supabase SQL Editor (file lengkap tersedia di /supabase/schema.sql)
--- 1. Tabel utama: profiles, rooms, kos_settings (termasuk gambar QRIS), bookings, bills, payments, residents
+-- 1. Tabel utama: profiles, rooms, kos_settings (termasuk gambar QRIS), bookings, bills, payments, residents, testimonials
 -- 2. Keamanan RLS:
---    - Publik hanya bisa SELECT rooms, facilities, gallery_items, kos_settings
+--    - Publik hanya bisa SELECT rooms, facilities, gallery_items, testimonials, kos_settings
 --    - Pelanggan hanya bisa melihat bookings/payments/bills milik sendiri (auth.uid() = user_id)
 --    - Pelanggan TIDAK BISA mengubah status pembayaran ke 'Lunas' dari browser
 -- 3. Fungsi RPC Atomik:

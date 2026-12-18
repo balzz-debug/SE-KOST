@@ -7,6 +7,7 @@ import type {
   PaymentTransaction,
   Resident,
   Room,
+  TestimonialItem,
   UserProfile,
 } from '../types/kosku';
 import { buildQrisPayload } from '../lib/supabaseClient';
@@ -382,20 +383,23 @@ export const INITIAL_RESIDENTS: Resident[] = [
   },
 ];
 
-export const TESTIMONIALS = [
+export const TESTIMONIALS: TestimonialItem[] = [
   {
+    id: 'testi-1',
     name: 'Nadia Kusuma',
     role: 'Product Designer · Penghuni Lantai 1 (Sejak Nov 2026)',
     quote:
       'Sebelumnya saya kesulitan mencari kos yang transparan soal tagihan dan aturan. Setelah pindah ke SE KOST, pemesanan dan bayar sewa bulanan lewat QRIS selesai dalam 1 menit dan buktinya langsung tersimpan rapi.',
   },
   {
+    id: 'testi-2',
     name: 'Rafi Pratama',
     role: 'Software Engineer · Penghuni Lantai 3',
     quote:
       'WiFi 150 Mbps-nya stabil untuk meeting seharian dari ruang coworking maupun kamar. Kalau ada kendala teknis, chat ke Telegram admin langsung direspons cepat tanpa formulir berbelit.',
   },
   {
+    id: 'testi-3',
     name: 'Clarissa Tan',
     role: 'Mahasiswi Pascasarjana · Penghuni Periode 2026',
     quote:

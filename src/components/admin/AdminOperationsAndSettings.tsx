@@ -9,6 +9,8 @@ import {
   LocateFixed,
   Lock,
   MapPin,
+  MessageSquareQuote,
+  Pencil,
   Plus,
   QrCode,
   RotateCcw,
@@ -102,11 +104,15 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
   const {
     facilities,
     gallery,
+    testimonials,
     addFacility,
     deleteFacility,
     addGalleryItem,
     updateGalleryItem,
     deleteGalleryItem,
+    addTestimonial,
+    updateTestimonial,
+    deleteTestimonial,
     addToast,
   } = useKosku();
 
@@ -119,6 +125,79 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
   const [galUrl, setGalUrl] = useState(IMG_LOUNGE);
   const [galFileName, setGalFileName] = useState('');
   const [galUploading, setGalUploading] = useState(false);
+
+  const [testiName, setTestiName] = useState('');
+  const [testiRole, setTestiRole] = useState('');
+  const [testiQuote, setTestiQuote] = useState('');
+  const [editingTestiId, setEditingTestiId] = useState<string | null>(null);
+  const [testiSaving, setTestiSaving] = useState(false);
+  const [showPasteBox, setShowPasteBox] = useState(false);
+  const [rawTelegramText, setRawTelegramText] = useState('');
+
+  const parseTelegramTemplate = (raw: string) => {
+    const text = raw.trim();
+    if (!text) return;
+    const namaMatch = text.match(/Nama\s*:\s*(.+)/i);
+    const infoMatch = text.match(/Info Penghuni\s*:\s*(.+)/i);
+    const expMatch = text.match(/Bagaimana pengalaman Anda\s*:\s*([\s\S]*?)(?:\nKesan \/ Saran\s*:|$)/i);
+    const saranMatch = text.match(/Kesan \/ Saran\s*:\s*(.+)/i);
+
+    const parsedName = namaMatch?.[1]?.trim();
+    const parsedRole = infoMatch?.[1]?.trim();
+    const parsedExp = expMatch?.[1]?.trim();
+    const parsedSaran = saranMatch?.[1]?.trim();
+
+    if (parsedName && !parsedName.startsWith('[')) setTestiName(parsedName);
+    if (parsedRole && !parsedRole.startsWith('[')) setTestiRole(parsedRole);
+    if (parsedExp && !parsedExp.startsWith('[')) {
+      setTestiQuote(parsedSaran ? `${parsedExp} ${parsedSaran}` : parsedExp);
+    } else if (!namaMatch && !infoMatch && !expMatch) {
+      setTestiQuote(text);
+    }
+    setRawTelegramText('');
+    setShowPasteBox(false);
+    addToast({
+      type: 'success',
+      title: 'Pesan Telegram Dimuat',
+      description: 'Silakan periksa kembali teks sebelum disimpan ke halaman Beranda.',
+    });
+  };
+
+  const resetTestiForm = () => {
+    setTestiName('');
+    setTestiRole('');
+    setTestiQuote('');
+    setEditingTestiId(null);
+  };
+
+  const handleSaveTesti = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = testiName.trim();
+    const cleanRole = testiRole.trim() || 'Penghuni SE KOST';
+    const cleanQuote = testiQuote.trim();
+    if (!cleanName || !cleanQuote) return;
+
+    setTestiSaving(true);
+    try {
+      if (editingTestiId) {
+        const ok = await updateTestimonial(editingTestiId, {
+          name: cleanName,
+          role: cleanRole,
+          quote: cleanQuote,
+        });
+        if (ok) resetTestiForm();
+      } else {
+        const ok = await addTestimonial({
+          name: cleanName,
+          role: cleanRole,
+          quote: cleanQuote,
+        });
+        if (ok) resetTestiForm();
+      }
+    } finally {
+      setTestiSaving(false);
+    }
+  };
 
   const handleUploadGalleryFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -176,8 +255,9 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      <GlassCard deep className="p-6 space-y-5">
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <GlassCard deep className="p-6 space-y-5">
         <h2 className="text-lg font-semibold text-[#F0F5F7]">Kelola Fasilitas Publik</h2>
         <form onSubmit={handleAddFac} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -398,6 +478,173 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
             </div>
           ))}
         </div>
+      </GlassCard>
+      </div>
+
+      {/* Kelola Pengalaman Penghuni (Testimoni) */}
+      <GlassCard deep className="p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#2AABEE]/20 border border-[#2AABEE]/35 flex items-center justify-center text-[#2AABEE] shrink-0">
+              <MessageSquareQuote className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-[#F0F5F7]">
+                Kelola Pengalaman Penghuni (Testimoni)
+              </h2>
+              <p className="text-xs text-[#B8D0DE] mt-0.5">
+                Baca pengalaman yang masuk lewat Telegram admin, lalu tambahkan atau sunting di sini agar tampil di bagian Pengalaman Penghuni pada Beranda.
+              </p>
+            </div>
+          </div>
+          <GlassButton
+            type="button"
+            variant="glass"
+            size="sm"
+            onClick={() => setShowPasteBox((v) => !v)}
+          >
+            <Copy className="w-3.5 h-3.5 text-[#2AABEE]" />
+            <span>{showPasteBox ? 'Tutup Kotak Tempel' : 'Isi Cepat dari Telegram'}</span>
+          </GlassButton>
+        </div>
+
+        {showPasteBox && (
+          <div className="rounded-2xl bg-[#101820]/70 border border-[#2AABEE]/35 p-4 space-y-3">
+            <p className="text-xs text-[#B8D0DE]">
+              Salin pesan pengalaman pelanggan dari Telegram, lalu tempel di bawah ini untuk mengisi kolom secara otomatis.
+            </p>
+            <textarea
+              rows={4}
+              value={rawTelegramText}
+              onChange={(e) => setRawTelegramText(e.target.value)}
+              placeholder={`Nama: Nadia Kusuma\nInfo Penghuni: Penghuni Lantai 2\nBagaimana pengalaman Anda: Kamarnya bersih dan tenang...`}
+              className="w-full glass-input px-3.5 py-2.5 text-xs sm:text-sm resize-none"
+            />
+            <div className="flex justify-end gap-2">
+              <GlassButton
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={() => {
+                  setRawTelegramText('');
+                  setShowPasteBox(false);
+                }}
+              >
+                Batal
+              </GlassButton>
+              <GlassButton
+                type="button"
+                variant="primary"
+                size="sm"
+                disabled={!rawTelegramText.trim()}
+                onClick={() => parseTelegramTemplate(rawTelegramText)}
+              >
+                Terapkan ke Formulir
+              </GlassButton>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSaveTesti} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              required
+              value={testiName}
+              onChange={(e) => setTestiName(e.target.value)}
+              placeholder="Nama penghuni (mis: Nadia Kusuma)"
+              className="glass-input px-3.5 py-2 text-sm"
+            />
+            <input
+              type="text"
+              value={testiRole}
+              onChange={(e) => setTestiRole(e.target.value)}
+              placeholder="Kamar / Lantai / Profesi (mis: Penghuni Lantai 2)"
+              className="glass-input px-3.5 py-2 text-sm"
+            />
+          </div>
+          <textarea
+            rows={3}
+            required
+            value={testiQuote}
+            onChange={(e) => setTestiQuote(e.target.value)}
+            placeholder="Isi pengalaman penghuni yang dibaca dari Telegram..."
+            className="w-full glass-input px-3.5 py-2.5 text-sm resize-none"
+          />
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            {editingTestiId && (
+              <GlassButton type="button" variant="glass" size="sm" onClick={resetTestiForm}>
+                Batal Edit
+              </GlassButton>
+            )}
+            <GlassButton type="submit" variant="primary" size="sm" disabled={testiSaving}>
+              {editingTestiId ? (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{testiSaving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  <span>{testiSaving ? 'Menyimpan...' : 'Tambah Pengalaman'}</span>
+                </>
+              )}
+            </GlassButton>
+          </div>
+        </form>
+
+        {testimonials.length === 0 ? (
+          <div className="rounded-2xl bg-white/5 border border-dashed border-white/20 p-6 text-center text-xs text-[#B8D0DE]">
+            Belum ada pengalaman penghuni yang ditambahkan. Tambahkan cerita pertama dari pesan Telegram di atas.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {testimonials.map((t) => (
+              <div
+                key={t.id}
+                className={`rounded-2xl bg-white/6 border p-4 flex flex-col justify-between gap-3 ${
+                  editingTestiId === t.id ? 'border-[#7394AC]' : 'border-white/15'
+                }`}
+              >
+                <p className="text-xs sm:text-sm text-[#F0F5F7]/90 leading-relaxed">
+                  “{t.quote}”
+                </p>
+                <div className="pt-3 border-t border-white/15 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#F0F5F7] truncate">{t.name}</p>
+                    <p className="text-[11px] text-[#B8D0DE] truncate">{t.role}</p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTestiId(t.id);
+                        setTestiName(t.name);
+                        setTestiRole(t.role);
+                        setTestiQuote(t.quote);
+                      }}
+                      className="p-2 text-[#B8D0DE] hover:text-[#F0F5F7] hover:bg-white/10 rounded-xl cursor-pointer"
+                      aria-label="Edit pengalaman"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editingTestiId === t.id) resetTestiForm();
+                        deleteTestimonial(t.id);
+                      }}
+                      className="p-2 text-[#EB7A7A] hover:bg-[#EB7A7A]/15 rounded-xl cursor-pointer"
+                      aria-label="Hapus pengalaman"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </GlassCard>
     </div>
   );

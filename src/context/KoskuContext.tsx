@@ -10,6 +10,7 @@ import type {
   PublicPage,
   Resident,
   Room,
+  TestimonialItem,
   ToastMessage,
   UserProfile,
 } from '../types/kosku';
@@ -24,6 +25,7 @@ import {
   INITIAL_RESIDENTS,
   INITIAL_ROOMS,
   INITIAL_SETTINGS,
+  TESTIMONIALS,
 } from '../data/initialData';
 import { buildQrisPayload, getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
 
@@ -35,6 +37,7 @@ interface StoredState {
   residents: Resident[];
   facilities: FacilityItem[];
   gallery: GalleryItem[];
+  testimonials: TestimonialItem[];
   settings: KosSettings;
   customers: UserProfile[];
   currentUser: UserProfile | null;
@@ -66,6 +69,11 @@ const loadInitialState = (): StoredState => {
           : isSupabaseConfigured()
             ? []
             : INITIAL_GALLERY,
+        testimonials: Array.isArray(parsed.testimonials)
+          ? parsed.testimonials
+          : isSupabaseConfigured()
+            ? []
+            : TESTIMONIALS,
         settings: parsed.settings
           ? {
               ...INITIAL_SETTINGS,
@@ -117,6 +125,7 @@ const loadInitialState = (): StoredState => {
     residents: INITIAL_RESIDENTS,
     facilities: isSupabaseConfigured() ? [] : INITIAL_FACILITIES,
     gallery: isSupabaseConfigured() ? [] : INITIAL_GALLERY,
+    testimonials: isSupabaseConfigured() ? [] : TESTIMONIALS,
     settings: INITIAL_SETTINGS,
     customers: INITIAL_CUSTOMERS,
     currentUser: null,
@@ -166,6 +175,7 @@ interface KoskuContextValue {
   residents: Resident[];
   facilities: FacilityItem[];
   gallery: GalleryItem[];
+  testimonials: TestimonialItem[];
   settings: KosSettings;
   customers: UserProfile[];
   toasts: ToastMessage[];
@@ -216,6 +226,12 @@ interface KoskuContextValue {
     updates: Partial<Pick<GalleryItem, 'title' | 'category' | 'imageUrl'>>
   ) => Promise<void>;
   deleteGalleryItem: (id: string) => Promise<void>;
+  addTestimonial: (item: Omit<TestimonialItem, 'id'>) => Promise<boolean>;
+  updateTestimonial: (
+    id: string,
+    updates: Partial<Pick<TestimonialItem, 'name' | 'role' | 'quote'>>
+  ) => Promise<boolean>;
+  deleteTestimonial: (id: string) => Promise<void>;
   updateSettings: (next: KosSettings) => void;
 }
 
@@ -631,6 +647,23 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             title: g.title,
             category: g.category || 'Fasilitas Umum',
             imageUrl: g.image_url,
+          })),
+        }));
+      }
+
+      const { data: testiData, error: testiErr } = await supabase
+        .from('testimonials')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false });
+      if (!testiErr && Array.isArray(testiData)) {
+        setState((prev) => ({
+          ...prev,
+          testimonials: testiData.map((t) => ({
+            id: String(t.id),
+            name: String(t.name),
+            role: String(t.role || 'Penghuni SE KOST'),
+            quote: String(t.quote),
           })),
         }));
       }
@@ -2283,6 +2316,106 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [addToast]
   );
 
+  const addTestimonial = useCallback(
+    async (item: Omit<TestimonialItem, 'id'>): Promise<boolean> => {
+      let id = `testi-${Date.now()}`;
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('testimonials')
+          .insert({
+            name: item.name,
+            role: item.role || 'Penghuni SE KOST',
+            quote: item.quote,
+            sort_order: state.testimonials.length,
+          })
+          .select('id')
+          .single();
+        if (error) {
+          const missingTable =
+            error.message.includes('testimonials') &&
+            (error.message.includes('does not exist') || error.message.includes('schema cache'));
+          addToast({
+            type: 'error',
+            title: missingTable
+              ? 'Tabel testimonials Belum Ada di Supabase'
+              : 'Gagal Menyimpan Pengalaman ke Supabase',
+            description: missingTable
+              ? 'Jalankan SQL tabel public.testimonials dari file /supabase/schema.sql di Supabase SQL Editor terlebih dahulu.'
+              : error.message,
+          });
+          return false;
+        }
+        if (data?.id) id = String(data.id);
+      }
+      setState((prev) => ({
+        ...prev,
+        testimonials: [{ ...item, id }, ...prev.testimonials],
+      }));
+      addToast({
+        type: 'success',
+        title: 'Pengalaman Penghuni Ditambahkan',
+        description: `Cerita dari ${item.name} kini tampil di halaman Beranda.`,
+      });
+      return true;
+    },
+    [state.testimonials.length, addToast]
+  );
+
+  const updateTestimonial = useCallback(
+    async (
+      id: string,
+      updates: Partial<Pick<TestimonialItem, 'name' | 'role' | 'quote'>>
+    ): Promise<boolean> => {
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(id)) {
+        const dbUpdates: Record<string, string> = {};
+        if (updates.name !== undefined) dbUpdates.name = updates.name;
+        if (updates.role !== undefined) dbUpdates.role = updates.role;
+        if (updates.quote !== undefined) dbUpdates.quote = updates.quote;
+        const { error } = await supabase.from('testimonials').update(dbUpdates).eq('id', id);
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Memperbarui Pengalaman di Supabase',
+            description: error.message,
+          });
+          return false;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        testimonials: prev.testimonials.map((t) => (t.id === id ? { ...t, ...updates } : t)),
+      }));
+      addToast({ type: 'success', title: 'Pengalaman Penghuni Diperbarui' });
+      return true;
+    },
+    [addToast]
+  );
+
+  const deleteTestimonial = useCallback(
+    async (id: string) => {
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(id)) {
+        const { error } = await supabase.from('testimonials').delete().eq('id', id);
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Menghapus Pengalaman di Supabase',
+            description: error.message,
+          });
+          return;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        testimonials: prev.testimonials.filter((t) => t.id !== id),
+      }));
+      addToast({ type: 'info', title: 'Pengalaman Penghuni Dihapus' });
+    },
+    [addToast]
+  );
+
   const updateSettings = useCallback(
     async (next: KosSettings) => {
       setState((prev) => ({ ...prev, settings: next }));
@@ -2373,6 +2506,7 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         residents: state.residents,
         facilities: state.facilities,
         gallery: state.gallery,
+        testimonials: state.testimonials,
         settings: state.settings,
         customers: state.customers,
         toasts,
@@ -2407,6 +2541,9 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addGalleryItem,
         updateGalleryItem,
         deleteGalleryItem,
+        addTestimonial,
+        updateTestimonial,
+        deleteTestimonial,
         updateSettings,
       }}
     >

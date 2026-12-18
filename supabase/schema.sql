@@ -235,6 +235,15 @@ CREATE TABLE IF NOT EXISTS public.gallery_items (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS public.testimonials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'Penghuni SE KOST',
+  quote TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- =============================================================================
 -- KEBIJAKAN ROW LEVEL SECURITY (RLS) KETAT
 -- =============================================================================
@@ -247,12 +256,13 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.residents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.facilities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.gallery_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.testimonials ENABLE ROW LEVEL SECURITY;
 
 -- Hak akses tabel, sequence, dan fungsi RPC untuk role Supabase
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.rooms, public.facilities, public.gallery_items, public.kos_settings TO anon, authenticated;
+GRANT SELECT ON public.rooms, public.facilities, public.gallery_items, public.testimonials, public.kos_settings TO anon, authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.rooms, public.facilities, public.gallery_items, public.kos_settings, public.bookings, public.bills, public.payments, public.residents TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rooms, public.facilities, public.gallery_items, public.testimonials, public.kos_settings, public.bookings, public.bills, public.payments, public.residents TO authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 -- PROFILES: User lihat profil sendiri, Admin boleh lihat daftar penghuni (bebas rekursi karena is_admin memakai row_security = off)
@@ -286,6 +296,12 @@ DROP POLICY IF EXISTS "gallery_public_read" ON public.gallery_items;
 CREATE POLICY "gallery_public_read" ON public.gallery_items FOR SELECT USING (true);
 DROP POLICY IF EXISTS "gallery_admin_write" ON public.gallery_items;
 CREATE POLICY "gallery_admin_write" ON public.gallery_items
+  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "testimonials_public_read" ON public.testimonials;
+CREATE POLICY "testimonials_public_read" ON public.testimonials FOR SELECT USING (true);
+DROP POLICY IF EXISTS "testimonials_admin_write" ON public.testimonials;
+CREATE POLICY "testimonials_admin_write" ON public.testimonials
   FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 DROP POLICY IF EXISTS "settings_public_read" ON public.kos_settings;

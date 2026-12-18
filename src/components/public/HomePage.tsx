@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   Bath,
@@ -12,6 +12,7 @@ import {
   Droplets,
   Laptop,
   MapPin,
+  MessageSquarePlus,
   Navigation,
   QrCode,
   ShieldCheck,
@@ -23,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
 import type { FacilityItem } from '../../types/kosku';
-import { HERO_IMAGE, TESTIMONIALS } from '../../data/initialData';
+import { HERO_IMAGE } from '../../data/initialData';
 import {
   formatRupiah,
   getGoogleMapsEmbedUrl,
@@ -36,9 +37,18 @@ import {
   StatusBadge,
   TelegramButton,
 } from '../ui/GlassPrimitives';
+import { TelegramMessageModal, type TelegramTemplateTab } from './TelegramMessageModal';
 
 export const HomePage: React.FC = () => {
-  const { rooms, facilities, gallery, settings, navigatePublic, startBookingFlow } = useKosku();
+  const { rooms, facilities, gallery, testimonials, settings, navigatePublic, startBookingFlow } =
+    useKosku();
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [templateModalTab, setTemplateModalTab] = useState<TelegramTemplateTab>('pengalaman');
+
+  const openTemplateModal = (tab: TelegramTemplateTab) => {
+    setTemplateModalTab(tab);
+    setTemplateModalOpen(true);
+  };
 
   const featuredRooms = rooms.slice(0, 6);
   const availableCount = rooms.filter((r) => r.status === 'Tersedia').length;
@@ -398,26 +408,55 @@ export const HomePage: React.FC = () => {
 
       {/* 7. TESTIMONI */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="mb-8">
-          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
-            Pengalaman Penghuni {settings.kosName}
-          </h2>
-          <p className="text-sm text-[#B8D0DE] mt-1.5">
-            Cerita nyata dari penghuni yang aktif menggunakan layanan {settings.kosName}.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-[#F0F5F7] tracking-tight">
+              Pengalaman Penghuni {settings.kosName}
+            </h2>
+            <p className="text-sm text-[#B8D0DE] mt-1.5">
+              Cerita nyata dari penghuni yang aktif menggunakan layanan {settings.kosName}.
+            </p>
+          </div>
+          <GlassButton
+            variant="glass"
+            size="sm"
+            onClick={() => openTemplateModal('pengalaman')}
+          >
+            <MessageSquarePlus className="w-4 h-4 text-[#2AABEE]" />
+            <span>Kirim Pengalaman Anda</span>
+          </GlassButton>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {TESTIMONIALS.map((t) => (
-            <GlassCard key={t.name} deep className="p-6 flex flex-col justify-between gap-5">
-              <p className="text-sm text-[#F0F5F7]/90 leading-relaxed">“{t.quote}”</p>
-              <div className="pt-4 border-t border-white/15">
-                <p className="text-sm font-semibold text-[#F0F5F7]">{t.name}</p>
-                <p className="text-xs text-[#B8D0DE] mt-0.5">{t.role}</p>
-              </div>
-            </GlassCard>
-          ))}
-        </div>
+        {testimonials.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {testimonials.map((t) => (
+              <GlassCard key={t.id} deep className="p-6 flex flex-col justify-between gap-5">
+                <p className="text-sm text-[#F0F5F7]/90 leading-relaxed">“{t.quote}”</p>
+                <div className="pt-4 border-t border-white/15">
+                  <p className="text-sm font-semibold text-[#F0F5F7]">{t.name}</p>
+                  <p className="text-xs text-[#B8D0DE] mt-0.5">{t.role}</p>
+                </div>
+              </GlassCard>
+            ))}
+          </div>
+        ) : (
+          <GlassCard deep className="p-8 text-center flex flex-col items-center gap-3">
+            <p className="text-sm font-medium text-[#F0F5F7]">
+              Belum ada pengalaman penghuni yang ditampilkan.
+            </p>
+            <p className="text-xs text-[#B8D0DE] max-w-md">
+              Pernah atau sedang tinggal di {settings.kosName}? Bagikan pengalaman Anda memakai template pesan langsung sebelum dikirim ke Telegram admin.
+            </p>
+            <GlassButton
+              variant="primary"
+              size="sm"
+              onClick={() => openTemplateModal('pengalaman')}
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+              <span>Tulis Pengalaman Pertama</span>
+            </GlassButton>
+          </GlassCard>
+        )}
       </section>
 
       {/* 8. LOKASI */}
@@ -497,12 +536,22 @@ export const HomePage: React.FC = () => {
           <p className="text-sm text-[#B8D0DE] max-w-xl mb-6">
             Seluruh pertanyaan kamar, permintaan perbaikan fasilitas, maupun keluhan penghuni ditangani langsung oleh tim pengelola melalui Telegram resmi {settings.kosName}.
           </p>
-          <TelegramButton
-            username={settings.telegramUsername}
-            label="Chat via Telegram"
-            size="lg"
-            prefillText={`Halo Admin ${settings.kosName}, saya ingin bertanya mengenai kamar/layanan ${settings.kosName}.`}
-          />
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <GlassButton
+              variant="glass"
+              size="lg"
+              onClick={() => openTemplateModal('keluhan')}
+            >
+              <MessageSquarePlus className="w-4 h-4 text-[#2AABEE]" />
+              <span>Tulis Pesan dengan Template</span>
+            </GlassButton>
+            <TelegramButton
+              username={settings.telegramUsername}
+              label="Chat Langsung via Telegram"
+              size="lg"
+              prefillText={`Halo Admin ${settings.kosName}, saya ingin bertanya mengenai kamar/layanan ${settings.kosName}.`}
+            />
+          </div>
         </GlassCard>
       </section>
 
@@ -542,6 +591,12 @@ export const HomePage: React.FC = () => {
           </p>
         </div>
       </footer>
+
+      <TelegramMessageModal
+        open={templateModalOpen}
+        initialTab={templateModalTab}
+        onClose={() => setTemplateModalOpen(false)}
+      />
     </div>
   );
 };
