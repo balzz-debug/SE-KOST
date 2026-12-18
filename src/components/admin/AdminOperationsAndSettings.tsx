@@ -4,10 +4,14 @@ import {
   Copy,
   Database,
   Download,
+  ExternalLink,
   ImagePlus,
+  LocateFixed,
   Lock,
+  MapPin,
   Plus,
   QrCode,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
@@ -15,11 +19,14 @@ import {
   X,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
-import { IMG_LOUNGE, IMG_ROOFTOP } from '../../data/initialData';
+import { HERO_IMAGE, IMG_LOUNGE, IMG_ROOFTOP } from '../../data/initialData';
 import { SUPABASE_SECURITY_CHECKLIST, SUPABASE_SQL_SNIPPET } from '../../data/supabaseSqlGuide';
 import {
   formatDateID,
   formatRupiah,
+  getGoogleMapsEmbedUrl,
+  getGoogleMapsShareUrl,
+  parseGoogleMapsCoords,
   readImageFileAsDataUrl,
   resolveAssetUrl,
 } from '../../lib/supabaseClient';
@@ -98,6 +105,7 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
     addFacility,
     deleteFacility,
     addGalleryItem,
+    updateGalleryItem,
     deleteGalleryItem,
     addToast,
   } = useKosku();
@@ -310,25 +318,83 @@ export const AdminFacilitiesAndGalleryView: React.FC = () => {
           </div>
         </form>
 
-        <div className="grid grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
           {gallery.map((g) => (
             <div
               key={g.id}
-              className="relative rounded-2xl overflow-hidden border border-white/20 h-32 group"
+              className="rounded-2xl overflow-hidden border border-white/20 bg-white/5 flex flex-col"
             >
-              <SafeImage src={g.imageUrl} alt={g.title} className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/85 via-transparent to-transparent" />
-              <button
-                type="button"
-                onClick={() => deleteGalleryItem(g.id)}
-                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#101820]/75 text-[#EB7A7A] flex items-center justify-center cursor-pointer"
-                aria-label="Hapus foto"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-              <p className="absolute bottom-2 left-2.5 right-2.5 text-xs font-medium text-[#F0F5F7] truncate">
-                {g.title}
-              </p>
+              <div className="relative h-28 group">
+                <SafeImage src={g.imageUrl} alt={g.title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/85 via-transparent to-transparent" />
+                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                  <label
+                    className="w-7 h-7 rounded-full bg-[#101820]/80 hover:bg-[#101820] text-[#B8D0DE] flex items-center justify-center cursor-pointer border border-white/20"
+                    title="Ganti foto dari perangkat"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        try {
+                          const dataUrl = await readImageFileAsDataUrl(file);
+                          await updateGalleryItem(g.id, { imageUrl: dataUrl });
+                        } catch (err) {
+                          addToast({
+                            type: 'error',
+                            title: 'Gagal Mengganti Foto',
+                            description:
+                              err instanceof Error ? err.message : 'Format file tidak didukung.',
+                          });
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => deleteGalleryItem(g.id)}
+                    className="w-7 h-7 rounded-full bg-[#101820]/80 hover:bg-[#101820] text-[#EB7A7A] flex items-center justify-center cursor-pointer border border-white/20"
+                    aria-label="Hapus foto"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="absolute bottom-1.5 left-2.5 right-2.5 text-xs font-medium text-[#F0F5F7] truncate">
+                  {g.title}
+                </p>
+              </div>
+              <div className="px-2.5 py-2 flex items-center justify-between gap-2 text-[11px] text-[#B8D0DE]">
+                <span className="truncate">{g.category}</span>
+                <label className="text-[#F0F5F7] hover:text-[#B8D0DE] font-medium cursor-pointer shrink-0 underline">
+                  Ganti Foto
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const dataUrl = await readImageFileAsDataUrl(file);
+                        await updateGalleryItem(g.id, { imageUrl: dataUrl });
+                      } catch (err) {
+                        addToast({
+                          type: 'error',
+                          title: 'Gagal Mengganti Foto',
+                          description:
+                            err instanceof Error ? err.message : 'Format file tidak didukung.',
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
             </div>
           ))}
         </div>
@@ -442,9 +508,13 @@ export const AdminReportsView: React.FC = () => {
 export const AdminSettingsView: React.FC = () => {
   const { settings, updateSettings, supabaseConnected, addToast } = useKosku();
   const [form, setForm] = useState(settings);
+  const [newHighlight, setNewHighlight] = useState('');
+  const [mapsInput, setMapsInput] = useState(settings.googleMapsUrl || '');
+  const [locating, setLocating] = useState(false);
 
   React.useEffect(() => {
     setForm(settings);
+    setMapsInput(settings.googleMapsUrl || '');
   }, [settings]);
 
   const handleUploadQrisImage = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -463,9 +533,106 @@ export const AdminSettingsView: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleUploadHeroImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await readImageFileAsDataUrl(file, 1600, 0.84);
+      setForm((prev) => ({ ...prev, heroImageUrl: dataUrl }));
+      addToast({
+        type: 'success',
+        title: 'Foto Beranda Dimuat',
+        description: 'Klik "Simpan Semua Pengaturan" untuk menerapkannya di halaman utama.',
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Gagal Memuat Foto Beranda',
+        description: err instanceof Error ? err.message : 'Format file tidak didukung.',
+      });
+    }
+  };
+
+  const handleApplyMapsInput = (value: string) => {
+    setMapsInput(value);
+    const trimmed = value.trim();
+    const isUrl = trimmed.startsWith('https://') || trimmed.startsWith('http://');
+    const coords = parseGoogleMapsCoords(trimmed);
+    setForm((prev) => ({
+      ...prev,
+      googleMapsUrl: isUrl ? trimmed : prev.googleMapsUrl,
+      mapLat: coords ? coords.lat : prev.mapLat,
+      mapLng: coords ? coords.lng : prev.mapLng,
+    }));
+  };
+
+  const handleGetCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      addToast({
+        type: 'error',
+        title: 'GPS Tidak Didukung',
+        description: 'Browser Anda tidak mendukung deteksi lokasi otomatis.',
+      });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const url = `https://www.google.com/maps?q=${lat},${lng}`;
+        setForm((prev) => ({
+          ...prev,
+          mapLat: lat,
+          mapLng: lng,
+          googleMapsUrl: url,
+        }));
+        setMapsInput(url);
+        setLocating(false);
+        addToast({
+          type: 'success',
+          title: 'Lokasi GPS Berhasil Diambil',
+          description: `Koordinat ${lat}, ${lng}. Jangan lupa klik "Simpan Semua Pengaturan".`,
+        });
+      },
+      (err) => {
+        setLocating(false);
+        addToast({
+          type: 'error',
+          title: 'Gagal Mengambil Lokasi',
+          description:
+            err.code === 1
+              ? 'Izin lokasi ditolak di browser. Anda tetap bisa menempel link sharelok Google Maps secara manual.'
+              : 'Pastikan GPS/lokasi perangkat aktif lalu coba lagi.',
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleAddHighlight = () => {
+    const text = newHighlight.trim();
+    if (!text) return;
+    setForm((prev) => ({
+      ...prev,
+      strategicHighlights: [...(prev.strategicHighlights || []), text],
+    }));
+    setNewHighlight('');
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(form);
+    const cleanedHighlights = (form.strategicHighlights || [])
+      .map((s) => s.trim())
+      .filter(Boolean);
+    updateSettings({
+      ...form,
+      strategicHighlights:
+        cleanedHighlights.length > 0
+          ? cleanedHighlights
+          : ['6 menit ke Stasiun MRT Cipete Raya'],
+    });
   };
 
   const copySqlGuide = async () => {
@@ -616,6 +783,229 @@ export const AdminSettingsView: React.FC = () => {
                 Belum ada gambar QRIS diunggah. Unggah foto/PNG QRIS Anda di sini agar langsung muncul pada modal pembayaran.
               </p>
             )}
+          </div>
+        </GlassCard>
+
+        {/* Home Hero Image Configuration */}
+        <GlassCard deep className="xl:col-span-5 p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ImagePlus className="w-5 h-5 text-[#B8D0DE]" />
+              <h2 className="text-lg font-semibold text-[#F0F5F7]">Foto Utama Beranda (Home)</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setForm((prev) => ({ ...prev, heroImageUrl: HERO_IMAGE }))}
+              className="inline-flex items-center gap-1 text-xs text-[#B8D0DE] hover:text-[#F0F5F7] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Default</span>
+            </button>
+          </div>
+
+          <div className="relative h-44 rounded-2xl overflow-hidden border border-white/20">
+            <SafeImage
+              src={form.heroImageUrl || HERO_IMAGE}
+              alt="Preview foto utama beranda"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/75 via-transparent to-transparent" />
+            <span className="absolute bottom-2.5 left-3 text-xs font-medium text-[#F0F5F7]">
+              {form.heroLocationLabel || 'Kemang Timur, Jakarta Selatan'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-xs font-medium text-[#F0F5F7] cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>Ganti Foto Beranda (File Lokal)</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUploadHeroImage}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#B8D0DE] mb-1">
+              Label Lokasi di Foto Beranda
+            </label>
+            <input
+              type="text"
+              value={form.heroLocationLabel || ''}
+              onChange={(e) => setForm({ ...form, heroLocationLabel: e.target.value })}
+              placeholder="Kemang Timur, Jakarta Selatan"
+              className="w-full glass-input px-3.5 py-2.5 text-sm"
+            />
+          </div>
+        </GlassCard>
+
+        {/* Lokasi Strategis & Google Maps Sharelok */}
+        <GlassCard deep className="xl:col-span-7 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-[#6FCF97]" />
+              <h2 className="text-lg font-semibold text-[#F0F5F7]">
+                Lokasi Strategis & Google Maps (Sharelok)
+              </h2>
+            </div>
+            <GlassButton
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={handleGetCurrentLocation}
+              disabled={locating}
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              <span>{locating ? 'Mencari GPS...' : 'Ambil Lokasi GPS Saat Ini'}</span>
+            </GlassButton>
+          </div>
+
+          <div className="space-y-2.5">
+            <label className="block text-xs font-medium text-[#B8D0DE]">
+              Poin Lokasi Strategis (contoh: 6 menit ke Stasiun...)
+            </label>
+            <div className="space-y-2">
+              {(form.strategicHighlights || []).map((item, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={item}
+                    onChange={(e) => {
+                      const nextList = [...(form.strategicHighlights || [])];
+                      nextList[idx] = e.target.value;
+                      setForm({ ...form, strategicHighlights: nextList });
+                    }}
+                    className="flex-1 glass-input px-3.5 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextList = (form.strategicHighlights || []).filter((_, i) => i !== idx);
+                      setForm({ ...form, strategicHighlights: nextList });
+                    }}
+                    className="p-2 text-[#EB7A7A] hover:bg-[#EB7A7A]/15 rounded-xl cursor-pointer"
+                    aria-label="Hapus poin lokasi"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newHighlight}
+                onChange={(e) => setNewHighlight(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddHighlight();
+                  }
+                }}
+                placeholder="Tambah poin baru, mis: 5 menit ke Kampus / Mall..."
+                className="flex-1 glass-input px-3.5 py-2 text-sm"
+              />
+              <GlassButton type="button" variant="glass" size="sm" onClick={handleAddHighlight}>
+                <Plus className="w-4 h-4" />
+                <span>Tambah</span>
+              </GlassButton>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#B8D0DE] mb-1">
+                Label Kiri Peta
+              </label>
+              <input
+                type="text"
+                value={form.mapAccessLeft || ''}
+                onChange={(e) => setForm({ ...form, mapAccessLeft: e.target.value })}
+                placeholder="Akses Mobil 2 Arah"
+                className="w-full glass-input px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#B8D0DE] mb-1">
+                Label Kanan Peta
+              </label>
+              <input
+                type="text"
+                value={form.mapAccessRight || ''}
+                onChange={(e) => setForm({ ...form, mapAccessRight: e.target.value })}
+                placeholder="Parkir Dalam Berpagar"
+                className="w-full glass-input px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-[#B8D0DE]">
+              Tempel Link Sharelok Google Maps atau Koordinat (otomatis mengisi titik peta)
+            </label>
+            <input
+              type="text"
+              value={mapsInput}
+              onChange={(e) => handleApplyMapsInput(e.target.value)}
+              placeholder="https://www.google.com/maps/@-6.2724,106.8192,17z atau -6.2724, 106.8192"
+              className="w-full glass-input px-3.5 py-2.5 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-[#B8D0DE] mb-1">Latitude</label>
+                <input
+                  type="text"
+                  value={form.mapLat || ''}
+                  onChange={(e) => setForm({ ...form, mapLat: e.target.value })}
+                  placeholder="-6.2724"
+                  className="w-full glass-input px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#B8D0DE] mb-1">Longitude</label>
+                <input
+                  type="text"
+                  value={form.mapLng || ''}
+                  onChange={(e) => setForm({ ...form, mapLng: e.target.value })}
+                  placeholder="106.8192"
+                  className="w-full glass-input px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl overflow-hidden border border-white/20 bg-[#101820]/60">
+            <iframe
+              title="Preview Google Maps SE KOST"
+              src={getGoogleMapsEmbedUrl(form)}
+              className="w-full h-48 border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+            <div className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#B8D0DE] border-t border-white/15">
+              <span className="tabular-nums">
+                Titik: {form.mapLat}, {form.mapLng}
+              </span>
+              <a
+                href={getGoogleMapsShareUrl(form)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[#6FCF97] hover:underline"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>Cek di Google Maps</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="pt-1 flex justify-end">
+            <GlassButton type="submit" variant="primary" size="md">
+              <Save className="w-4 h-4" />
+              <span>Simpan Semua Pengaturan</span>
+            </GlassButton>
           </div>
         </GlassCard>
       </form>

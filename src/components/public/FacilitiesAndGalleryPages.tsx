@@ -4,19 +4,25 @@ import {
   BedDouble,
   Camera,
   Car,
+  CheckCircle2,
   DoorClosed,
   Droplets,
+  ExternalLink,
   Laptop,
   MapPin,
   ShieldCheck,
   Sparkles,
-  Train,
   Utensils,
   Wifi,
   Wind,
   X,
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
+import {
+  getGoogleMapsEmbedUrl,
+  getGoogleMapsShareUrl,
+  resolveAssetUrl,
+} from '../../lib/supabaseClient';
 import type { FacilityItem } from '../../types/kosku';
 import { GlassButton, GlassCard, SafeImage, TelegramButton } from '../ui/GlassPrimitives';
 
@@ -146,17 +152,31 @@ export const GalleryAndLocationPage: React.FC = () => {
               <p className="text-sm text-[#B8D0DE] leading-relaxed">{settings.address}</p>
 
               <div className="space-y-3 pt-2">
-                <div className="flex items-start gap-3 text-sm text-[#F0F5F7]/90">
-                  <Train className="w-4 h-4 text-[#B8D0DE] mt-0.5 shrink-0" />
-                  <span>6 menit berkendara ke Stasiun MRT Cipete Raya dan Halte TransJakarta</span>
-                </div>
-                <div className="flex items-start gap-3 text-sm text-[#F0F5F7]/90">
-                  <MapPin className="w-4 h-4 text-[#B8D0DE] mt-0.5 shrink-0" />
-                  <span>Akses jalan lebar 2 mobil, bebas banjir, lingkungan tenang 24 jam</span>
-                </div>
+                {(settings.strategicHighlights?.length
+                  ? settings.strategicHighlights
+                  : [
+                      '6 menit ke Stasiun MRT Cipete Raya',
+                      '8 menit ke Kawasan Bisnis TB Simatupang',
+                      '3 menit ke Minimarket, Klinik, & Kafe',
+                    ]
+                ).map((item, idx) => (
+                  <div key={`${idx}-${item}`} className="flex items-start gap-3 text-sm text-[#F0F5F7]/90">
+                    <CheckCircle2 className="w-4 h-4 text-[#6FCF97] mt-0.5 shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
 
-              <div className="pt-3">
+              <div className="pt-3 flex flex-wrap items-center gap-3">
+                <a
+                  href={getGoogleMapsShareUrl(settings)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#7394AC] hover:bg-[#89A8BE] text-[#101820] font-semibold px-5 py-2.5 text-sm transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>Buka di Google Maps</span>
+                </a>
                 <TelegramButton
                   username={settings.telegramUsername}
                   label="Minta Share Location via Telegram"
@@ -166,33 +186,24 @@ export const GalleryAndLocationPage: React.FC = () => {
             </div>
 
             <div className="lg:col-span-7">
-              <div className="rounded-[20px] border border-white/25 bg-[#101820]/65 h-[320px] relative p-6 flex flex-col justify-between overflow-hidden">
-                <div
-                  className="absolute inset-0 opacity-30"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(#B8D0DE 1px, transparent 1px), linear-gradient(to right, rgba(184,208,222,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(184,208,222,0.12) 1px, transparent 1px)',
-                    backgroundSize: '28px 28px',
-                  }}
-                />
-                <div className="relative z-10 flex items-center justify-between text-xs text-[#B8D0DE]">
-                  <span>Kemang Timur · Jakarta Selatan</span>
-                  <span className="tabular-nums">-6.2724° S, 106.8192° E</span>
+              <div className="rounded-[20px] border border-white/25 bg-[#101820]/65 overflow-hidden flex flex-col">
+                <div className="h-[320px] w-full relative">
+                  <iframe
+                    title={`Google Maps ${settings.kosName}`}
+                    src={getGoogleMapsEmbedUrl(settings)}
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
                 </div>
-
-                <div className="relative z-10 self-center flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-full bg-[#7394AC] text-[#101820] flex items-center justify-center shadow-xl border-2 border-white">
-                    <MapPin className="w-7 h-7" />
-                  </div>
-                  <div className="mt-2.5 px-4 py-1.5 rounded-full bg-[#101820]/90 border border-white/25 text-xs font-semibold text-[#F0F5F7]">
-                    {settings.kosName}
-                  </div>
-                </div>
-
-                <div className="relative z-10 grid grid-cols-3 gap-2 text-center text-[11px] text-[#B8D0DE]">
-                  <div className="rounded-xl bg-white/8 py-2 px-2">MRT Cipete · 6 mnt</div>
-                  <div className="rounded-xl bg-white/8 py-2 px-2">TB Simatupang · 8 mnt</div>
-                  <div className="rounded-xl bg-white/8 py-2 px-2">Klinik 24 Jam · 3 mnt</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#101820]/85 border-t border-white/15 text-xs text-[#B8D0DE]">
+                  <span>{settings.mapAccessLeft || 'Akses Mobil 2 Arah'}</span>
+                  <span className="tabular-nums text-[#F0F5F7]/85 inline-flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#7394AC]" />
+                    {settings.mapLat}, {settings.mapLng}
+                  </span>
+                  <span>{settings.mapAccessRight || 'Parkir Dalam Berpagar'}</span>
                 </div>
               </div>
             </div>
@@ -215,7 +226,7 @@ export const GalleryAndLocationPage: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
             <img
-              src={lightboxUrl}
+              src={resolveAssetUrl(lightboxUrl)}
               alt={`Pratinjau Galeri ${settings.kosName}`}
               className="w-full max-h-[80vh] object-contain rounded-[24px] border border-white/25"
             />

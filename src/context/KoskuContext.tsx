@@ -79,6 +79,19 @@ const loadInitialState = (): StoredState => {
                 parsed.settings.qrisMerchantName === 'KOSKU RESIDENCE ID'
                   ? INITIAL_SETTINGS.qrisMerchantName
                   : parsed.settings.qrisMerchantName || INITIAL_SETTINGS.qrisMerchantName,
+              heroImageUrl: parsed.settings.heroImageUrl || INITIAL_SETTINGS.heroImageUrl,
+              heroLocationLabel:
+                parsed.settings.heroLocationLabel || INITIAL_SETTINGS.heroLocationLabel,
+              strategicHighlights:
+                Array.isArray(parsed.settings.strategicHighlights) &&
+                parsed.settings.strategicHighlights.length > 0
+                  ? parsed.settings.strategicHighlights
+                  : INITIAL_SETTINGS.strategicHighlights,
+              mapLat: parsed.settings.mapLat || INITIAL_SETTINGS.mapLat,
+              mapLng: parsed.settings.mapLng || INITIAL_SETTINGS.mapLng,
+              googleMapsUrl: parsed.settings.googleMapsUrl || INITIAL_SETTINGS.googleMapsUrl,
+              mapAccessLeft: parsed.settings.mapAccessLeft || INITIAL_SETTINGS.mapAccessLeft,
+              mapAccessRight: parsed.settings.mapAccessRight || INITIAL_SETTINGS.mapAccessRight,
             }
           : INITIAL_SETTINGS,
         customers: parsed.customers?.length ? parsed.customers : INITIAL_CUSTOMERS,
@@ -189,6 +202,10 @@ interface KoskuContextValue {
   addFacility: (item: Omit<FacilityItem, 'id'>) => Promise<void>;
   deleteFacility: (id: string) => Promise<void>;
   addGalleryItem: (item: Omit<GalleryItem, 'id'>) => Promise<void>;
+  updateGalleryItem: (
+    id: string,
+    updates: Partial<Pick<GalleryItem, 'title' | 'category' | 'imageUrl'>>
+  ) => Promise<void>;
   deleteGalleryItem: (id: string) => Promise<void>;
   updateSettings: (next: KosSettings) => void;
 }
@@ -559,6 +576,19 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             qrisImageUrl: settingsData.qris_image_url || prev.settings.qrisImageUrl,
             qrisExpiryHours: Number(settingsData.qris_expiry_hours || prev.settings.qrisExpiryHours),
             qrisActive: Boolean(settingsData.qris_active ?? prev.settings.qrisActive),
+            heroImageUrl: settingsData.hero_image_url || prev.settings.heroImageUrl,
+            heroLocationLabel:
+              settingsData.hero_location_label || prev.settings.heroLocationLabel,
+            strategicHighlights:
+              Array.isArray(settingsData.strategic_highlights) &&
+              settingsData.strategic_highlights.length > 0
+                ? settingsData.strategic_highlights
+                : prev.settings.strategicHighlights,
+            mapLat: settingsData.map_lat || prev.settings.mapLat,
+            mapLng: settingsData.map_lng || prev.settings.mapLng,
+            googleMapsUrl: settingsData.google_maps_url ?? prev.settings.googleMapsUrl,
+            mapAccessLeft: settingsData.map_access_left || prev.settings.mapAccessLeft,
+            mapAccessRight: settingsData.map_access_right || prev.settings.mapAccessRight,
           },
         }));
       }
@@ -2139,6 +2169,36 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [state.gallery.length, addToast]
   );
 
+  const updateGalleryItem = useCallback(
+    async (
+      id: string,
+      updates: Partial<Pick<GalleryItem, 'title' | 'category' | 'imageUrl'>>
+    ) => {
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(id)) {
+        const dbUpdates: Record<string, string> = {};
+        if (updates.title !== undefined) dbUpdates.title = updates.title;
+        if (updates.category !== undefined) dbUpdates.category = updates.category;
+        if (updates.imageUrl !== undefined) dbUpdates.image_url = updates.imageUrl;
+        const { error } = await supabase.from('gallery_items').update(dbUpdates).eq('id', id);
+        if (error) {
+          addToast({
+            type: 'error',
+            title: 'Gagal Memperbarui Foto di Supabase',
+            description: error.message,
+          });
+          return;
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        gallery: prev.gallery.map((g) => (g.id === id ? { ...g, ...updates } : g)),
+      }));
+      addToast({ type: 'success', title: 'Foto Galeri Diperbarui' });
+    },
+    [addToast]
+  );
+
   const deleteGalleryItem = useCallback(
     async (id: string) => {
       const supabase = getSupabaseClient();
@@ -2164,7 +2224,7 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const supabase = getSupabaseClient();
       if (supabase) {
-        const { error } = await supabase.from('kos_settings').upsert({
+        const corePayload = {
           id: 1,
           kos_name: next.kosName,
           tagline: next.tagline,
@@ -2175,8 +2235,32 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           qris_expiry_hours: next.qrisExpiryHours,
           qris_active: next.qrisActive,
           updated_at: new Date().toISOString(),
-        });
+        };
+        const fullPayload = {
+          ...corePayload,
+          hero_image_url: next.heroImageUrl,
+          hero_location_label: next.heroLocationLabel,
+          strategic_highlights: next.strategicHighlights,
+          map_lat: next.mapLat,
+          map_lng: next.mapLng,
+          google_maps_url: next.googleMapsUrl,
+          map_access_left: next.mapAccessLeft,
+          map_access_right: next.mapAccessRight,
+        };
+        const { error } = await supabase.from('kos_settings').upsert(fullPayload);
         if (error) {
+          if (error.message.includes('column') || error.message.includes('schema cache')) {
+            const { error: coreErr } = await supabase.from('kos_settings').upsert(corePayload);
+            if (!coreErr) {
+              addToast({
+                type: 'warning',
+                title: 'Tersimpan Sebagian (Kolom Baru Belum Ada di Supabase)',
+                description:
+                  'Pengaturan utama tersimpan. Jalankan SQL tambahan agar Foto Beranda & Lokasi Maps ikut tersinkron ke semua perangkat.',
+              });
+              return;
+            }
+          }
           addToast({
             type: 'warning',
             title: 'Tersimpan Lokal (Sinkronisasi Supabase Terkendala)',
@@ -2189,7 +2273,7 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast({
         type: 'success',
         title: 'Pengaturan Disimpan',
-        description: 'Konfigurasi SE KOST dan gambar QRIS berhasil diperbarui.',
+        description: 'Konfigurasi SE KOST, foto beranda, lokasi Maps, dan QRIS berhasil diperbarui.',
       });
     },
     [addToast]
@@ -2255,6 +2339,7 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addFacility,
         deleteFacility,
         addGalleryItem,
+        updateGalleryItem,
         deleteGalleryItem,
         updateSettings,
       }}

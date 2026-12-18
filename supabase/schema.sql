@@ -137,7 +137,15 @@ CREATE TABLE IF NOT EXISTS public.kos_settings (
 );
 
 ALTER TABLE public.kos_settings
-  ADD COLUMN IF NOT EXISTS qris_image_url TEXT DEFAULT '/assets/aistudio/QRIS_SE_KOST_994ca3c7.jpg';
+  ADD COLUMN IF NOT EXISTS qris_image_url TEXT DEFAULT '/assets/aistudio/QRIS_SE_KOST_994ca3c7.jpg',
+  ADD COLUMN IF NOT EXISTS hero_image_url TEXT DEFAULT '/src/assets/images/hero_kosku_exterior_1797581210054.jpg',
+  ADD COLUMN IF NOT EXISTS hero_location_label TEXT DEFAULT 'Kemang Timur, Jakarta Selatan',
+  ADD COLUMN IF NOT EXISTS strategic_highlights TEXT[] DEFAULT ARRAY['6 menit ke Stasiun MRT Cipete Raya', '8 menit ke Kawasan Bisnis TB Simatupang', '3 menit ke Minimarket, Klinik, & Kafe'],
+  ADD COLUMN IF NOT EXISTS map_lat TEXT DEFAULT '-6.2724',
+  ADD COLUMN IF NOT EXISTS map_lng TEXT DEFAULT '106.8192',
+  ADD COLUMN IF NOT EXISTS google_maps_url TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS map_access_left TEXT DEFAULT 'Akses Mobil 2 Arah',
+  ADD COLUMN IF NOT EXISTS map_access_right TEXT DEFAULT 'Parkir Dalam Berpagar';
 
 INSERT INTO public.kos_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 

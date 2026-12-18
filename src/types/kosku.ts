@@ -153,6 +153,14 @@ export interface KosSettings {
   qrisImageUrl: string;
   qrisExpiryHours: number;
   qrisActive: boolean;
+  heroImageUrl: string;
+  heroLocationLabel: string;
+  strategicHighlights: string[];
+  mapLat: string;
+  mapLng: string;
+  googleMapsUrl: string;
+  mapAccessLeft: string;
+  mapAccessRight: string;
 }
 
 export type PublicPage =

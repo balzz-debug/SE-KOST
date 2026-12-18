@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { useKosku } from '../../context/KoskuContext';
 import { HERO_IMAGE, TESTIMONIALS } from '../../data/initialData';
-import { formatRupiah } from '../../lib/supabaseClient';
+import {
+  formatRupiah,
+  getGoogleMapsEmbedUrl,
+  getGoogleMapsShareUrl,
+} from '../../lib/supabaseClient';
 import {
   GlassButton,
   GlassCard,
@@ -145,13 +149,13 @@ export const HomePage: React.FC = () => {
             <GlassCard className="w-full p-2.5 overflow-hidden flex flex-col">
               <div className="relative rounded-[18px] overflow-hidden flex-1 min-h-[300px] lg:min-h-[420px]">
                 <SafeImage
-                  src={HERO_IMAGE}
+                  src={settings.heroImageUrl || HERO_IMAGE}
                   alt={`Eksterior modern ${settings.kosName}`}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#101820]/75 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-4 text-xs text-[#F0F5F7]">
-                  <span>Kemang Timur, Jakarta Selatan</span>
+                  <span>{settings.heroLocationLabel || 'Kemang Timur, Jakarta Selatan'}</span>
                   <span className="tabular-nums font-medium text-[#B8D0DE]">
                     Mulai{' '}
                     {rooms.length > 0
@@ -410,20 +414,30 @@ export const HomePage: React.FC = () => {
               <h2 className="text-2xl font-semibold text-[#F0F5F7]">Lokasi Strategis</h2>
               <p className="text-sm text-[#B8D0DE] leading-relaxed">{settings.address}</p>
               <ul className="space-y-2.5 text-sm text-[#F0F5F7]/90">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#6FCF97] shrink-0" />
-                  <span>6 menit ke Stasiun MRT Cipete Raya</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#6FCF97] shrink-0" />
-                  <span>8 menit ke Kawasan Bisnis TB Simatupang</span>
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-[#6FCF97] shrink-0" />
-                  <span>3 menit ke Minimarket, Klinik, & Kafe</span>
-                </li>
+                {(settings.strategicHighlights?.length
+                  ? settings.strategicHighlights
+                  : [
+                      '6 menit ke Stasiun MRT Cipete Raya',
+                      '8 menit ke Kawasan Bisnis TB Simatupang',
+                      '3 menit ke Minimarket, Klinik, & Kafe',
+                    ]
+                ).map((item, idx) => (
+                  <li key={`${idx}-${item}`} className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#6FCF97] shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
               </ul>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <a
+                  href={getGoogleMapsShareUrl(settings)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#7394AC] hover:bg-[#89A8BE] text-[#101820] font-semibold px-5 py-2.5 text-sm transition-colors"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>Buka di Google Maps</span>
+                </a>
                 <GlassButton
                   variant="glass"
                   size="md"
@@ -436,36 +450,23 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="lg:col-span-7">
-              <div className="rounded-[20px] overflow-hidden border border-white/25 bg-[#101820]/60 h-[270px] relative flex flex-col justify-between p-5">
-                <div
-                  className="absolute inset-0 opacity-30"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(#B8D0DE 1px, transparent 1px), linear-gradient(to right, rgba(184,208,222,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(184,208,222,0.12) 1px, transparent 1px)',
-                    backgroundSize: '28px 28px',
-                  }}
-                />
-                <div className="relative z-10 flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#B8D0DE]">
-                    Peta Kawasan Kemang Timur
-                  </span>
-                  <span className="text-xs text-[#F0F5F7]/75 tabular-nums">
-                    -6.2724° S, 106.8192° E
-                  </span>
+              <div className="rounded-[20px] overflow-hidden border border-white/25 bg-[#101820]/60 relative flex flex-col">
+                <div className="relative h-[250px] w-full">
+                  <iframe
+                    title={`Peta lokasi ${settings.kosName}`}
+                    src={getGoogleMapsEmbedUrl(settings)}
+                    className="w-full h-full border-0"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
                 </div>
-
-                <div className="relative z-10 self-center flex flex-col items-center">
-                  <div className="w-12 h-12 rounded-full bg-[#7394AC] text-[#101820] flex items-center justify-center shadow-lg border-2 border-white">
-                    <MapPin className="w-6 h-6" />
-                  </div>
-                  <div className="mt-2 px-4 py-1.5 rounded-full bg-[#101820]/85 border border-white/25 text-xs font-semibold text-[#F0F5F7]">
-                    {settings.kosName}
-                  </div>
-                </div>
-
-                <div className="relative z-10 flex items-center justify-between text-xs text-[#B8D0DE]">
-                  <span>Akses Mobil 2 Arah</span>
-                  <span>Parkir Dalam Berpagar</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#101820]/80 border-t border-white/15 text-xs text-[#B8D0DE]">
+                  <span>{settings.mapAccessLeft || 'Akses Mobil 2 Arah'}</span>
+                  <span className="tabular-nums text-[#F0F5F7]/80">
+                    {settings.mapLat}, {settings.mapLng}
+                  </span>
+                  <span>{settings.mapAccessRight || 'Parkir Dalam Berpagar'}</span>
                 </div>
               </div>
             </div>

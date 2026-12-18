@@ -103,6 +103,83 @@ export const readImageFileAsDataUrl = (
   });
 };
 
+export const parseGoogleMapsCoords = (raw: string): { lat: string; lng: string } | null => {
+  const input = raw.trim();
+  if (!input) return null;
+  const patterns = [
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+    /[?&]q=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i,
+    /[?&]ll=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i,
+    /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/,
+  ];
+  for (const regex of patterns) {
+    const match = input.match(regex);
+    if (match) {
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+        return { lat: lat.toFixed(6), lng: lng.toFixed(6) };
+      }
+    }
+  }
+  return null;
+};
+
+export const getSafeExternalUrl = (url: string): string => {
+  const trimmed = (url || '').trim();
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed;
+  }
+  return '';
+};
+
+export const getGoogleMapsEmbedUrl = (params: {
+  mapLat?: string;
+  mapLng?: string;
+  address?: string;
+}): string => {
+  const lat = Number(params.mapLat);
+  const lng = Number(params.mapLng);
+  if (
+    params.mapLat &&
+    params.mapLng &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  ) {
+    return `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+  }
+  const q = encodeURIComponent(params.address || 'Jakarta Selatan');
+  return `https://maps.google.com/maps?q=${q}&z=15&output=embed`;
+};
+
+export const getGoogleMapsShareUrl = (params: {
+  googleMapsUrl?: string;
+  mapLat?: string;
+  mapLng?: string;
+  address?: string;
+}): string => {
+  const safeCustom = getSafeExternalUrl(params.googleMapsUrl || '');
+  if (safeCustom) return safeCustom;
+  const lat = Number(params.mapLat);
+  const lng = Number(params.mapLng);
+  if (
+    params.mapLat &&
+    params.mapLng &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  ) {
+    return `https://www.google.com/maps?q=${lat},${lng}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    params.address || 'SE KOST'
+  )}`;
+};
+
 export const formatRupiah = (amount: number): string => {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',

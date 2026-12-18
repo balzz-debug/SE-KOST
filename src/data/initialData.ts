@@ -29,6 +29,18 @@ export const INITIAL_SETTINGS: KosSettings = {
   qrisImageUrl: DEFAULT_QRIS_IMAGE,
   qrisExpiryHours: 24,
   qrisActive: true,
+  heroImageUrl: HERO_IMAGE,
+  heroLocationLabel: 'Kemang Timur, Jakarta Selatan',
+  strategicHighlights: [
+    '6 menit ke Stasiun MRT Cipete Raya',
+    '8 menit ke Kawasan Bisnis TB Simatupang',
+    '3 menit ke Minimarket, Klinik, & Kafe',
+  ],
+  mapLat: '-6.2724',
+  mapLng: '106.8192',
+  googleMapsUrl: '',
+  mapAccessLeft: 'Akses Mobil 2 Arah',
+  mapAccessRight: 'Parkir Dalam Berpagar',
 };
 
 export const INITIAL_ROOMS: Room[] = [
