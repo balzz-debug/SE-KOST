@@ -144,6 +144,7 @@ export const StatusBadge: React.FC<{
     normalized === 'berhasil';
   const isWarning =
     normalized === 'ditahan' ||
+    normalized === 'perbaikan' ||
     normalized.includes('menunggu') ||
     normalized === 'belum bayar';
 

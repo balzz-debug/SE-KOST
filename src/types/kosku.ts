@@ -1,6 +1,6 @@
 export type UserRole = 'customer' | 'admin';
 
-export type RoomStatus = 'Tersedia' | 'Ditahan' | 'Terisi';
+export type RoomStatus = 'Tersedia' | 'Ditahan' | 'Terisi' | 'Perbaikan';
 
 export type BookingStatus =
   | 'Menunggu Pembayaran'

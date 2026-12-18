@@ -131,6 +131,7 @@ export const RoomsCatalogPage: React.FC = () => {
               <option value="Tersedia" className="bg-[#101820]">Tersedia</option>
               <option value="Ditahan" className="bg-[#101820]">Ditahan (Menunggu QRIS)</option>
               <option value="Terisi" className="bg-[#101820]">Terisi</option>
+              <option value="Perbaikan" className="bg-[#101820]">Perbaikan</option>
             </select>
           </div>
         </div>

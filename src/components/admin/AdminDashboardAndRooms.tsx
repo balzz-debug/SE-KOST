@@ -176,8 +176,15 @@ export const AdminOverviewView: React.FC = () => {
 };
 
 export const AdminRoomsView: React.FC = () => {
-  const { rooms, saveRoom, deleteRoom, hasUnsyncedRooms, syncRoomsToSupabase, addToast } =
-    useKosku();
+  const {
+    rooms,
+    saveRoom,
+    updateRoomStatus,
+    deleteRoom,
+    hasUnsyncedRooms,
+    syncRoomsToSupabase,
+    addToast,
+  } = useKosku();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [editingRoom, setEditingRoom] = useState<Partial<Room> | null>(null);
@@ -336,7 +343,19 @@ export const AdminRoomsView: React.FC = () => {
                       {room.sizeSqm} m²
                     </td>
                     <td className="py-3.5 px-3">
-                      <StatusBadge status={room.status} />
+                      <select
+                        value={room.status}
+                        onChange={(e) =>
+                          updateRoomStatus(room.id, e.target.value as RoomStatus)
+                        }
+                        aria-label={`Ubah status Kamar ${room.roomNumber}`}
+                        className="glass-input px-3 py-1.5 text-xs font-medium cursor-pointer"
+                      >
+                        <option value="Tersedia" className="bg-[#101820]">Tersedia</option>
+                        <option value="Ditahan" className="bg-[#101820]">Ditahan</option>
+                        <option value="Terisi" className="bg-[#101820]">Terisi</option>
+                        <option value="Perbaikan" className="bg-[#101820]">Perbaikan</option>
+                      </select>
                     </td>
                     <td className="py-3.5 px-3 text-right">
                       <div className="inline-flex items-center gap-2">
@@ -423,6 +442,7 @@ export const AdminRoomsView: React.FC = () => {
                     <option value="Tersedia" className="bg-[#101820]">Tersedia</option>
                     <option value="Ditahan" className="bg-[#101820]">Ditahan</option>
                     <option value="Terisi" className="bg-[#101820]">Terisi</option>
+                    <option value="Perbaikan" className="bg-[#101820]">Perbaikan</option>
                   </select>
                 </div>
               </div>

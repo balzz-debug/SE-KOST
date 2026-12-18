@@ -12,8 +12,10 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
-  CREATE TYPE room_status AS ENUM ('Tersedia', 'Ditahan', 'Terisi');
+  CREATE TYPE room_status AS ENUM ('Tersedia', 'Ditahan', 'Terisi', 'Perbaikan');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+ALTER TYPE room_status ADD VALUE IF NOT EXISTS 'Perbaikan';
 
 DO $$ BEGIN
   CREATE TYPE booking_status AS ENUM (

@@ -203,6 +203,7 @@ interface KoskuContextValue {
   hasUnsyncedRooms: boolean;
   syncRoomsToSupabase: () => Promise<boolean>;
   saveRoom: (room: Omit<Room, 'id'> & { id?: string }) => Promise<void>;
+  updateRoomStatus: (roomId: string, status: Room['status']) => Promise<void>;
   deleteRoom: (roomId: string) => void;
   approveBooking: (bookingId: string) => void;
   rejectBooking: (bookingId: string) => void;
@@ -1797,10 +1798,15 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (isUuid(roomInput.id)) {
           const { error } = await supabase.from('rooms').update(payload).eq('id', roomInput.id);
           if (error) {
+            const isEnumErr =
+              error.message.includes('invalid input value for enum room_status') &&
+              roomInput.status === 'Perbaikan';
             addToast({
               type: 'error',
               title: 'Gagal Memperbarui Kamar di Supabase',
-              description: error.message,
+              description: isEnumErr
+                ? "Status 'Perbaikan' belum aktif di database Supabase. Jalankan: ALTER TYPE room_status ADD VALUE IF NOT EXISTS 'Perbaikan';"
+                : error.message,
             });
             return;
           }
@@ -1811,12 +1817,16 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             .select('id')
             .single();
           if (error || !data?.id) {
+            const isEnumErr =
+              Boolean(error?.message?.includes('invalid input value for enum room_status')) &&
+              roomInput.status === 'Perbaikan';
             addToast({
               type: 'error',
               title: 'Gagal Menyimpan Kamar ke Supabase',
-              description:
-                error?.message ||
-                'Pastikan Anda sudah masuk menggunakan akun Admin Supabase agar kamar memiliki ID database yang valid.',
+              description: isEnumErr
+                ? "Status 'Perbaikan' belum aktif di database Supabase. Jalankan: ALTER TYPE room_status ADD VALUE IF NOT EXISTS 'Perbaikan';"
+                : error?.message ||
+                  'Pastikan Anda sudah masuk menggunakan akun Admin Supabase agar kamar memiliki ID database yang valid.',
             });
             return;
           }
@@ -1849,6 +1859,53 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
     },
     [addToast]
+  );
+
+  const updateRoomStatus = useCallback(
+    async (roomId: string, status: Room['status']) => {
+      const target = state.rooms.find((r) => r.id === roomId);
+      if (!target) return;
+      const nowIso = new Date().toISOString();
+      const nextHeldUntil = status === 'Ditahan' ? target.heldUntil || null : null;
+
+      const supabase = getSupabaseClient();
+      if (supabase && isUuid(roomId)) {
+        const { error } = await supabase
+          .from('rooms')
+          .update({
+            status,
+            held_until: nextHeldUntil,
+            updated_at: nowIso,
+          })
+          .eq('id', roomId);
+        if (error) {
+          const isEnumErr =
+            error.message.includes('invalid input value for enum room_status') &&
+            status === 'Perbaikan';
+          addToast({
+            type: 'error',
+            title: 'Gagal Mengubah Status Kamar',
+            description: isEnumErr
+              ? "Status 'Perbaikan' belum aktif di database Supabase. Jalankan: ALTER TYPE room_status ADD VALUE IF NOT EXISTS 'Perbaikan';"
+              : error.message,
+          });
+          return;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        rooms: prev.rooms.map((r) =>
+          r.id === roomId ? { ...r, status, heldUntil: nextHeldUntil } : r
+        ),
+      }));
+      addToast({
+        type: 'success',
+        title: `Status Kamar ${target.roomNumber} Diubah`,
+        description: `Status sekarang menjadi "${status}".`,
+      });
+    },
+    [state.rooms, addToast]
   );
 
   const deleteRoom = useCallback(
@@ -2340,6 +2397,7 @@ export const KoskuProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         hasUnsyncedRooms: supabaseConnected && state.rooms.some((r) => !isUuid(r.id)),
         syncRoomsToSupabase,
         saveRoom,
+        updateRoomStatus,
         deleteRoom,
         approveBooking,
         rejectBooking,
