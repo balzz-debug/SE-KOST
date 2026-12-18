@@ -141,12 +141,14 @@ export const StatusBadge: React.FC<{
     normalized === 'lunas' ||
     normalized === 'disetujui' ||
     normalized === 'aktif' ||
-    normalized === 'berhasil';
+    normalized === 'berhasil' ||
+    normalized.includes('terhubung');
   const isWarning =
     normalized === 'ditahan' ||
     normalized === 'perbaikan' ||
     normalized.includes('menunggu') ||
-    normalized === 'belum bayar';
+    normalized === 'belum bayar' ||
+    normalized.includes('pratinjau');
 
   const styleClass = isSuccess
     ? 'bg-[#6FCF97]/20 text-[#6FCF97] border-[#6FCF97]/45'
