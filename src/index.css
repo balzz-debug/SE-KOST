@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Helvetica Neue", Helvetica, "Plus Jakarta Sans", Arial, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --kos-deep: #101820;
+    --kos-slate: #354B60;
+    --kos-accent: #7394AC;
+    --kos-ice: #B8D0DE;
+    --kos-mist: #F0F5F7;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: #F0F5F7;
+    background-color: #101820;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: linear-gradient(
+      225deg,
+      #101820 0%,
+      #1E2E3E 26%,
+      #354B60 54%,
+      #7394AC 80%,
+      #B8D0DE 93%,
+      #F0F5F7 100%
+    );
+    background-attachment: fixed;
+  }
+}
+
+/* Liquid Glass Utilities */
+.glass-surface {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 20px 40px rgba(16, 24, 32, 0.25);
+}
+
+.glass-surface-deep {
+  background: linear-gradient(
+    145deg,
+    rgba(16, 24, 32, 0.62) 0%,
+    rgba(53, 75, 96, 0.48) 100%
+  );
+  backdrop-filter: blur(32px);
+  -webkit-backdrop-filter: blur(32px);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 24px 48px rgba(16, 24, 32, 0.32);
+}
+
+.glass-card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.glass-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 24px 48px rgba(16, 24, 32, 0.32);
+}
+
+.glass-input {
+  background: rgba(16, 24, 32, 0.34);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  color: #F0F5F7;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.glass-input::placeholder {
+  color: rgba(240, 245, 247, 0.55);
+}
+
+.glass-input:focus {
+  outline: none;
+  background: rgba(16, 24, 32, 0.48);
+  border-color: #B8D0DE;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 3px rgba(184, 208, 222, 0.22);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-card-interactive:hover {
+    transform: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}

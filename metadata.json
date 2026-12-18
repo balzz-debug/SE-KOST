@@ -1,0 +1,6 @@
+{
+  "name": "KosKu — Sistem Manajemen Kos Modern",
+  "description": "Website publik dan panel manajemen kos modern dengan pembayaran QRIS otomatis dan integrasi database Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

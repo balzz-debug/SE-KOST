@@ -1,0 +1,166 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { PaymentTransaction } from '../types/kosku';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) as string | undefined;
+
+export const isSupabaseConfigured = (): boolean => {
+  return Boolean(
+    supabaseUrl &&
+      supabaseAnonKey &&
+      supabaseUrl.startsWith('https://') &&
+      supabaseAnonKey.length > 20
+  );
+};
+
+let cachedClient: SupabaseClient | null = null;
+
+export const getSupabaseClient = (): SupabaseClient | null => {
+  if (!isSupabaseConfigured()) return null;
+  if (!cachedClient && supabaseUrl && supabaseAnonKey) {
+    cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    });
+  }
+  return cachedClient;
+};
+
+export const formatRupiah = (amount: number): string => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+};
+
+export const formatDateID = (isoString: string): string => {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+};
+
+export const formatDateTimeID = (isoString: string): string => {
+  if (!isoString) return '-';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+};
+
+export const buildQrisPayload = (
+  merchantName: string,
+  orderCode: string,
+  amount: number
+): string => {
+  const cleanMerchant = merchantName.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 22) || 'SE KOST';
+  const amountStr = String(Math.max(1000, Math.round(amount)));
+  return `00020101021226580014ID.CO.QRIS.WWW01189360091400000000010303UMI52047011530336054${String(
+    amountStr.length
+  ).padStart(2, '0')}${amountStr}5802ID59${String(cleanMerchant.length).padStart(
+    2,
+    '0'
+  )}${cleanMerchant}62180114${orderCode}6304KOSK`;
+};
+
+export const downloadReceiptCanvas = (tx: PaymentTransaction, kosName: string): void => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 1120;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background gradient
+  const grad = ctx.createLinearGradient(900, 0, 0, 1120);
+  grad.addColorStop(0, '#101820');
+  grad.addColorStop(0.55, '#354B60');
+  grad.addColorStop(1, '#7394AC');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 900, 1120);
+
+  // Inner frosted card
+  ctx.fillStyle = 'rgba(240, 245, 247, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect(64, 64, 772, 992, 28);
+  ctx.fill();
+
+  ctx.fillStyle = '#101820';
+  ctx.font = 'bold 34px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(kosName, 112, 148);
+
+  ctx.fillStyle = '#354B60';
+  ctx.font = '500 20px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('BUKTI PEMBAYARAN RESMI (QRIS)', 112, 186);
+
+  // Divider
+  ctx.strokeStyle = 'rgba(53, 75, 96, 0.2)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(112, 224);
+  ctx.lineTo(788, 224);
+  ctx.stroke();
+
+  // Status badge box
+  ctx.fillStyle = tx.status === 'Lunas' ? '#E7F7EE' : '#FDECEC';
+  ctx.beginPath();
+  ctx.roundRect(112, 256, 230, 44, 22);
+  ctx.fill();
+  ctx.fillStyle = tx.status === 'Lunas' ? '#1E7E48' : '#B83A3A';
+  ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(`STATUS: ${tx.status.toUpperCase()}`, 136, 284);
+
+  const rows: [string, string][] = [
+    ['Kode Transaksi', tx.paymentCode],
+    ['Kode Pesanan / Tagihan', tx.orderCode],
+    ['Nama Pemesan', tx.userName],
+    ['Kamar', `Kamar ${tx.roomNumber} · ${tx.roomName} (Lantai ${tx.floor})`],
+    ['Metode Pembayaran', `${tx.method} (Instan)`],
+    ['Waktu Pembayaran', formatDateTimeID(tx.paidAt || tx.createdAt)],
+    ['Verifikasi', tx.verifiedBy === 'admin_manual' ? 'Verifikasi Admin SE KOST' : 'Sistem QRIS Otomatis'],
+  ];
+
+  let y = 356;
+  rows.forEach(([label, val]) => {
+    ctx.fillStyle = '#5B7083';
+    ctx.font = '500 19px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(label, 112, y);
+    ctx.fillStyle = '#101820';
+    ctx.font = '600 20px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText(val, 112, y + 30);
+    y += 82;
+  });
+
+  // Total box
+  ctx.fillStyle = '#101820';
+  ctx.beginPath();
+  ctx.roundRect(112, 926, 676, 92, 20);
+  ctx.fill();
+
+  ctx.fillStyle = '#B8D0DE';
+  ctx.font = '500 18px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('TOTAL NOMINAL DIBAYAR', 144, 962);
+
+  ctx.fillStyle = '#F0F5F7';
+  ctx.font = 'bold 34px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(formatRupiah(tx.amount), 144, 1002);
+
+  const link = document.createElement('a');
+  link.download = `Bukti-${tx.paymentCode}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+};
